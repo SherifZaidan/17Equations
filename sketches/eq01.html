@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>eq01 sketches — Pythagoras a²+b²=c²</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #07070f;
+  color: #ccc;
+  font-family: 'Georgia', serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 24px 80px;
+  gap: 64px;
+}
+h1 {
+  font-size: .75rem;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  color: #444;
+}
+.sketch { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 520px; }
+.sketch h2 { font-size: 1.25rem; color: #ddd; font-weight: normal; letter-spacing: .04em; }
+.sketch p  { font-size: .8rem; color: #555; line-height: 1.7; text-align: center; max-width: 420px; }
+canvas { border: 1px solid #111827; }
+</style>
+</head>
+<body>
+<h1>Pythagoras · a² + b² = c² · concept sketches</h1>
+
+<div class="sketch">
+  <h2>A — Pythagorean Tree</h2>
+  <canvas id="A" width="520" height="520"></canvas>
+  <p>Squares grow on all three sides of a right triangle. Each outer square spawns a smaller right triangle, which spawns new squares — the theorem is the fractal's DNA. Grows level by level, then fades and restarts.</p>
+</div>
+
+<div class="sketch">
+  <h2>C — Rearrangement Proof</h2>
+  <canvas id="C" width="520" height="520"></canvas>
+  <p>Four congruent right triangles dance inside a fixed outer square. Arrangement 1 reveals c² in the centre. Arrangement 2 reveals a² and b². Same triangles, same outer square — therefore c² = a² + b².</p>
+</div>
+
+<div class="sketch">
+  <h2>D — Circle as Continuous Pythagoras</h2>
+  <canvas id="D" width="520" height="520"></canvas>
+  <p>A point orbits the circle. At every angle, x and y are the legs of a right triangle with the radius as hypotenuse. The theorem is the definition of the circle — it never stops being true.</p>
+</div>
+
+<script>
+// ─── shared helpers ────────────────────────────────────────────────────────
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < .5 ? 2*t*t : -1 + (4 - 2*t)*t;
+const smoothstep = t => t * t * (3 - 2*t);
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SKETCH A — Pythagorean Tree
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const cv = document.getElementById('A');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const ANGLE = 35 * Math.PI / 180;   // branching angle
+  const MAX_DEPTH = 10;
+  const LEVEL_DURATION = 0.55;        // seconds per level reveal
+  const HOLD = 2.0;                   // hold at full tree before fade
+  const FADE = 1.2;
+
+  // Build the full tree once, grouped by depth level
+  const levels = Array.from({ length: MAX_DEPTH }, () => []);
+
+  function buildTree(ax, ay, bx, by, depth) {
+    if (depth >= MAX_DEPTH) return;
+
+    const dx = bx - ax, dy = by - ay;
+    const len = Math.sqrt(dx*dx + dy*dy);
+    // Perpendicular: screen-y goes down, so "upward" = CW rotation = (dy, -dx)
+    const px = dy, py = -dx;
+
+    // Square ABCD (A=bottom-left, B=bottom-right, C=top-right, D=top-left)
+    const Cx = bx + px, Cy = by + py;
+    const Dx = ax + px, Dy = ay + py;
+
+    levels[depth].push({ type: 'square', pts: [[ax,ay],[bx,by],[Cx,Cy],[Dx,Dy]] });
+
+    // Apex E of right triangle on top (right angle at E)
+    // angle θ is at D (left), angle (90-θ) at C (right)
+    const dcx = Cx - Dx, dcy = Cy - Dy; // = dx, dy
+    const cosA = Math.cos(ANGLE), sinA = Math.sin(ANGLE);
+    // CW rotation of dc_hat by θ gives apex direction in screen coords
+    const Ex = Dx + len * cosA * (cosA * (dcx/len) + sinA * (dcy/len));
+    const Ey = Dy + len * cosA * (-sinA * (dcx/len) + cosA * (dcy/len));
+
+    levels[depth].push({ type: 'triangle', pts: [[Dx,Dy],[Cx,Cy],[Ex,Ey]] });
+
+    // Recurse: left child = D→E, right child = E→C
+    buildTree(Dx, Dy, Ex, Ey, depth + 1);
+    buildTree(Ex, Ey, Cx, Cy, depth + 1);
+  }
+
+  // Base: a horizontal square centred at the bottom
+  const baseS = 52;
+  const bx1 = W/2 - baseS/2, by1 = H - 60;
+  const bx2 = W/2 + baseS/2, by2 = H - 60;
+  buildTree(bx1, by1, bx2, by2, 0);
+
+  // Colour by depth: warm amber → cool indigo
+  function levelColor(depth, alpha) {
+    const t = depth / (MAX_DEPTH - 1);
+    const r = Math.round(lerp(240, 80,  t));
+    const g = Math.round(lerp(180, 80, t));
+    const b = Math.round(lerp( 60, 220, t));
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  const startTime = performance.now();
+
+  function drawA(ts) {
+    requestAnimationFrame(drawA);
+    const cycle = MAX_DEPTH * LEVEL_DURATION + HOLD + FADE;
+    const elapsed = ((ts - startTime) / 1000) % cycle;
+
+    cx.clearRect(0, 0, W, H);
+    cx.shadowBlur = 0;
+
+    for (let d = 0; d < MAX_DEPTH; d++) {
+      // When does this level appear?
+      const appearAt = d * LEVEL_DURATION;
+      const fadeStart = MAX_DEPTH * LEVEL_DURATION + HOLD;
+
+      let alpha;
+      if (elapsed < appearAt) {
+        alpha = 0;
+      } else if (elapsed < appearAt + LEVEL_DURATION) {
+        alpha = smoothstep((elapsed - appearAt) / LEVEL_DURATION);
+      } else if (elapsed < fadeStart) {
+        alpha = 1;
+      } else {
+        alpha = 1 - smoothstep((elapsed - fadeStart) / FADE);
+      }
+      if (alpha <= 0) continue;
+
+      const fillA = alpha * (1 - d / MAX_DEPTH) * 0.18;
+      const strokeA = alpha * (1 - d * 0.07);
+
+      cx.shadowBlur = d < 3 ? 6 : 2;
+      cx.shadowColor = levelColor(d, strokeA * 0.5);
+
+      for (const shape of levels[d]) {
+        const pts = shape.pts;
+        cx.beginPath();
+        cx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) cx.lineTo(pts[i][0], pts[i][1]);
+        cx.closePath();
+
+        if (shape.type === 'square') {
+          cx.fillStyle   = levelColor(d, fillA);
+          cx.strokeStyle = levelColor(d, strokeA * 0.8);
+          cx.lineWidth   = Math.max(0.4, 1.5 - d * 0.12);
+          cx.fill();
+          cx.stroke();
+        } else {
+          cx.strokeStyle = levelColor(d, strokeA * 0.5);
+          cx.lineWidth   = Math.max(0.3, 1 - d * 0.08);
+          cx.stroke();
+        }
+      }
+    }
+    cx.shadowBlur = 0;
+
+    // Label
+    cx.fillStyle = '#333';
+    cx.font = '12px monospace';
+    cx.textAlign = 'center';
+    cx.fillText('a² + b² = c²', W/2, H - 18);
+  }
+  requestAnimationFrame(drawA);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SKETCH C — Rearrangement Proof
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const cv = document.getElementById('C');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+
+  const a = 90, b = 140;
+  const s = a + b;  // outer square side = 230
+  const ox = (W - s) / 2;
+  const oy = (H - s) / 2;
+
+  // State 0: 4 triangles at corners, c² diamond in centre
+  // Each triangle: right angle at corner, legs a and b
+  const s0 = [
+    [[ox,oy],       [ox+a,oy],      [ox,oy+b]],      // TL: legs a→, b↓
+    [[ox+s,oy],     [ox+s,oy+a],    [ox+b,oy]],      // TR: legs a↓, b←
+    [[ox+s,oy+s],   [ox+b,oy+s],    [ox+s,oy+a]],    // BR: legs a←, b↑ (note ox+b=ox+s-a)
+    [[ox,oy+s],     [ox,oy+b],      [ox+a,oy+s]],    // BL: legs a↑ (note oy+b=oy+s-a), b→... wait
+  ];
+  // Verify: T3 from (ox,oy+s):
+  //   leg to (ox,oy+b=oy+s-a): length a ↑ ✓
+  //   leg to (ox+a,oy+s): length a →... that's a not b. Let me fix.
+  // BL: right angle at (ox,oy+s), leg b→ to (ox+b,oy+s), leg a↑ to (ox,oy+s-a)=(ox,oy+b)
+  // Fix s0[3]:
+  s0[3] = [[ox,oy+s], [ox+b,oy+s], [ox,oy+b]];   // legs b→, a↑
+
+  // State 1: triangles in two pairs at off-diagonal rectangles, leaving a² TL and b² BR
+  // Top-right rectangle (ox+a, oy) to (ox+s, oy+a): size b×a
+  //   T_A: right angle at (ox+a, oy), legs b→, a↓
+  //   T_B: right angle at (ox+s, oy+a), legs b←, a↑
+  // Left-bottom rectangle (ox, oy+a) to (ox+a, oy+s): size a×b
+  //   T_C: right angle at (ox, oy+a), legs a→, b↓
+  //   T_D: right angle at (ox+a, oy+s), legs a←, b↑
+
+  const s1 = [
+    [[ox+a,oy],   [ox+s,oy],   [ox+a,oy+a]],    // T_A (maps from T0=TL)
+    [[ox+s,oy+a], [ox+a,oy+a], [ox+s,oy]],      // T_B (maps from T1=TR)
+    [[ox,oy+a],   [ox+a,oy+a], [ox,oy+s]],      // T_C (maps from T2=BR)
+    [[ox+a,oy+s], [ox,oy+s],   [ox+a,oy+a]],    // T_D (maps from T3=BL)
+  ];
+
+  // Best vertex assignment to minimise travel (matched by inspection above)
+  // Each row: [s0_idx → s1_idx for each vertex]
+
+  const HOLD = 1.8, MOVE = 1.4;
+  const CYCLE = 2 * (HOLD + MOVE);
+  const startTimeC = performance.now();
+
+  const triColors = [
+    { fill: 'rgba(60,140,200,0.30)', stroke: 'rgba(100,180,255,0.85)' },
+    { fill: 'rgba(60,140,200,0.30)', stroke: 'rgba(100,180,255,0.85)' },
+    { fill: 'rgba(60,140,200,0.30)', stroke: 'rgba(100,180,255,0.85)' },
+    { fill: 'rgba(60,140,200,0.30)', stroke: 'rgba(100,180,255,0.85)' },
+  ];
+
+  function drawTri(pts, col) {
+    cx.beginPath();
+    cx.moveTo(pts[0][0], pts[0][1]);
+    cx.lineTo(pts[1][0], pts[1][1]);
+    cx.lineTo(pts[2][0], pts[2][1]);
+    cx.closePath();
+    cx.fillStyle   = col.fill;
+    cx.strokeStyle = col.stroke;
+    cx.lineWidth = 1.5;
+    cx.fill();
+    cx.stroke();
+  }
+
+  function drawRect(x, y, w, h, strokeCol, label, alpha) {
+    cx.strokeStyle = strokeCol.replace('1)', `${alpha})`);
+    cx.lineWidth = 1.5;
+    cx.strokeRect(x, y, w, h);
+    cx.fillStyle = strokeCol.replace('rgb', 'rgba').replace(')', `,${alpha * 0.12})`);
+    cx.fillRect(x, y, w, h);
+    if (label && alpha > 0.4) {
+      cx.fillStyle = strokeCol.replace('1)', `${alpha})`);
+      cx.font = `italic ${Math.round(16 + Math.min(w,h)*0.05)}px Georgia`;
+      cx.textAlign = 'center';
+      cx.textBaseline = 'middle';
+      cx.fillText(label, x + w/2, y + h/2);
+    }
+  }
+
+  function drawC(ts) {
+    requestAnimationFrame(drawC);
+    const elapsed = ((ts - startTimeC) / 1000) % CYCLE;
+
+    cx.clearRect(0, 0, W, H);
+
+    // Determine interpolation t (0 = state0, 1 = state1)
+    let t;
+    if (elapsed < HOLD)               t = 0;
+    else if (elapsed < HOLD + MOVE)   t = smoothstep((elapsed - HOLD) / MOVE);
+    else if (elapsed < 2*HOLD + MOVE) t = 1;
+    else                              t = 1 - smoothstep((elapsed - 2*HOLD - MOVE) / MOVE);
+
+    // Outer square
+    cx.strokeStyle = '#1e2235';
+    cx.lineWidth = 1;
+    cx.strokeRect(ox, oy, s, s);
+
+    // Highlighted gap regions
+    const cAlpha = 1 - smoothstep(Math.min(t / 0.5, 1));   // c² fades as t→0.5
+    const abAlpha = smoothstep(Math.max((t - 0.5) / 0.5, 0));
+
+    // c² diamond (visible in state 0)
+    if (cAlpha > 0.01) {
+      const m1 = [ox+a, oy], m2 = [ox+s, oy+a], m3 = [ox+b, oy+s], m4 = [ox, oy+b];
+      cx.beginPath();
+      cx.moveTo(...m1); cx.lineTo(...m2); cx.lineTo(...m3); cx.lineTo(...m4);
+      cx.closePath();
+      cx.fillStyle = `rgba(160,80,255,${cAlpha * 0.15})`;
+      cx.strokeStyle = `rgba(180,100,255,${cAlpha * 0.8})`;
+      cx.lineWidth = 1.5;
+      cx.fill(); cx.stroke();
+      cx.fillStyle = `rgba(200,140,255,${cAlpha * 0.9})`;
+      cx.font = 'italic 20px Georgia';
+      cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.fillText('c²', ox + s/2, oy + s/2);
+    }
+
+    // a² square (top-left, visible in state 1)
+    if (abAlpha > 0.01) {
+      drawRect(ox, oy, a, a, 'rgb(255,170,80)', 'a²', abAlpha);
+      drawRect(ox+a, oy+a, b, b, 'rgb(80,170,255)', 'b²', abAlpha);
+    }
+
+    // Interpolated triangles
+    for (let i = 0; i < 4; i++) {
+      const pts = s0[i].map((p, j) => [
+        lerp(p[0], s1[i][j][0], t),
+        lerp(p[1], s1[i][j][1], t),
+      ]);
+      drawTri(pts, triColors[i]);
+    }
+
+    // Leg labels
+    cx.fillStyle = '#444'; cx.font = '11px Georgia';
+    cx.textAlign = 'left'; cx.textBaseline = 'top';
+    cx.fillText(`a = ${a}`, ox + 4, oy + s + 8);
+    cx.fillText(`b = ${b}`, ox + 4, oy + s + 22);
+
+    cx.fillStyle = '#333'; cx.font = '12px monospace';
+    cx.textAlign = 'center'; cx.textBaseline = 'bottom';
+    cx.fillText('a² + b² = c²', W/2, H - 10);
+  }
+  requestAnimationFrame(drawC);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SKETCH D — Circle as Continuous Pythagoras
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const cv = document.getElementById('D');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const cx0 = W / 2, cy0 = H / 2;
+  const R = 175;
+
+  const trail = [];
+  const TRAIL_LEN = 200;
+  const startTimeD = performance.now();
+
+  // Multiple orbiting points at different radii / speeds for visual richness
+  const orbiters = [
+    { r: R,       speed: 0.55, phase: 0,         width: 2.5 },
+    { r: R * 0.6, speed: 0.83, phase: Math.PI/3, width: 1.5 },
+    { r: R * 0.35,speed: 1.30, phase: Math.PI,   width: 1.0 },
+  ];
+
+  function drawD(ts) {
+    requestAnimationFrame(drawD);
+    const angle = (ts - startTimeD) / 1000;
+
+    cx.clearRect(0, 0, W, H);
+
+    // Faint grid
+    cx.strokeStyle = '#0d0d1a';
+    cx.lineWidth = 1;
+    for (let i = -4; i <= 4; i++) {
+      const gx = cx0 + i * R/4;
+      cx.beginPath(); cx.moveTo(gx, 20); cx.lineTo(gx, H-20); cx.stroke();
+      const gy = cy0 + i * R/4;
+      cx.beginPath(); cx.moveTo(20, gy); cx.lineTo(W-20, gy); cx.stroke();
+    }
+
+    // Axes
+    cx.strokeStyle = '#1c1c30';
+    cx.lineWidth = 1.5;
+    cx.beginPath(); cx.moveTo(20, cy0); cx.lineTo(W-20, cy0); cx.stroke();
+    cx.beginPath(); cx.moveTo(cx0, 20); cx.lineTo(cx0, H-20); cx.stroke();
+
+    // Distance-field gradient background (glow from centre)
+    const grd = cx.createRadialGradient(cx0, cy0, 0, cx0, cy0, R * 1.2);
+    grd.addColorStop(0,   'rgba(255,230,100,0.06)');
+    grd.addColorStop(0.3, 'rgba(255,100,180,0.04)');
+    grd.addColorStop(0.7, 'rgba(80,100,255,0.03)');
+    grd.addColorStop(1,   'rgba(0,0,0,0)');
+    cx.fillStyle = grd;
+    cx.fillRect(0, 0, W, H);
+
+    // Concentric level-set rings
+    const ringColors = ['rgba(255,220,80,0.18)', 'rgba(255,120,160,0.14)',
+                        'rgba(160,80,255,0.12)',  'rgba(60,100,255,0.10)',
+                        'rgba(40,80,200,0.08)'];
+    for (let i = 0; i < 5; i++) {
+      cx.beginPath();
+      cx.arc(cx0, cy0, R * (i+1)/4, 0, Math.PI*2);
+      cx.strokeStyle = ringColors[i]; cx.lineWidth = 1; cx.stroke();
+    }
+
+    // Main circle
+    cx.beginPath();
+    cx.arc(cx0, cy0, R, 0, Math.PI*2);
+    cx.strokeStyle = 'rgba(255,255,255,0.12)'; cx.lineWidth = 1.5; cx.stroke();
+
+    // Main orbiter trail + triangle
+    const mainAngle = angle * orbiters[0].speed + orbiters[0].phase;
+    const px = cx0 + R * Math.cos(mainAngle);
+    const py = cy0 - R * Math.sin(mainAngle);
+    const xv = px - cx0;
+    const yv = cy0 - py;
+
+    // Trail
+    trail.push({ x: px, y: py, hue: (angle * 50) % 360 });
+    if (trail.length > TRAIL_LEN) trail.shift();
+    for (let i = 0; i < trail.length - 1; i++) {
+      const a0 = (i / TRAIL_LEN) * 0.7;
+      cx.beginPath();
+      cx.moveTo(trail[i].x, trail[i].y);
+      cx.lineTo(trail[i+1].x, trail[i+1].y);
+      cx.strokeStyle = `hsla(${trail[i].hue},70%,65%,${a0})`;
+      cx.lineWidth = 2; cx.stroke();
+    }
+
+    // x leg
+    cx.beginPath(); cx.moveTo(cx0, cy0); cx.lineTo(px, cy0);
+    cx.strokeStyle = 'rgba(255,170,80,0.85)'; cx.lineWidth = 2.5; cx.stroke();
+
+    // y leg
+    cx.beginPath(); cx.moveTo(px, cy0); cx.lineTo(px, py);
+    cx.strokeStyle = 'rgba(80,180,255,0.85)'; cx.lineWidth = 2.5; cx.stroke();
+
+    // hypotenuse / radius
+    cx.beginPath(); cx.moveTo(cx0, cy0); cx.lineTo(px, py);
+    cx.strokeStyle = 'rgba(200,120,255,0.9)'; cx.lineWidth = 3;
+    cx.shadowBlur = 8; cx.shadowColor = 'rgba(200,120,255,0.5)';
+    cx.stroke(); cx.shadowBlur = 0;
+
+    // Right-angle mark
+    const sq = 10;
+    const sx = xv >= 0 ? -sq : sq;
+    const sy = yv >= 0 ? sq : -sq;
+    cx.beginPath();
+    cx.moveTo(px + sx, cy0);
+    cx.lineTo(px + sx, cy0 + sy);
+    cx.lineTo(px,      cy0 + sy);
+    cx.strokeStyle = 'rgba(255,255,255,0.35)'; cx.lineWidth = 1; cx.stroke();
+
+    // Dot at point
+    cx.beginPath(); cx.arc(px, py, 5, 0, Math.PI*2);
+    cx.fillStyle = '#fff';
+    cx.shadowBlur = 10; cx.shadowColor = 'rgba(255,255,255,0.8)';
+    cx.fill(); cx.shadowBlur = 0;
+
+    // Smaller orbiters (just dots for richness)
+    for (let i = 1; i < orbiters.length; i++) {
+      const o = orbiters[i];
+      const oa = angle * o.speed + o.phase;
+      const opx = cx0 + o.r * Math.cos(oa);
+      const opy = cy0 - o.r * Math.sin(oa);
+      cx.beginPath(); cx.arc(opx, opy, o.width + 1, 0, Math.PI*2);
+      cx.fillStyle = `hsla(${(angle * 70 + i * 120) % 360},60%,65%,0.6)`;
+      cx.fill();
+    }
+
+    // Leg labels
+    cx.font = 'italic 14px Georgia';
+    cx.textAlign = 'center';
+    cx.fillStyle = 'rgba(255,170,80,0.9)';
+    cx.fillText('x', cx0 + xv/2, cy0 + (yv >= 0 ? 18 : -8));
+    cx.fillStyle = 'rgba(80,180,255,0.9)';
+    cx.fillText('y', px + (xv >= 0 ? 18 : -14), cy0 - yv/2);
+    cx.fillStyle = 'rgba(200,120,255,0.9)';
+    const rl = Math.sqrt(xv*xv + yv*yv);
+    const rmx = cx0 + xv/2 + (yv >= 0 ? -14 : 14) * (yv/rl);
+    const rmy = cy0 - yv/2 + (xv >= 0 ? -14 : 14) * (-xv/rl);
+    cx.fillText('r', rmx, rmy);
+
+    // Live equation
+    const xs = (xv/R).toFixed(2), ys = (yv/R).toFixed(2);
+    const x2 = (xv/R)**2, y2 = (yv/R)**2;
+    cx.font = '12px monospace';
+    cx.textAlign = 'left';
+    cx.fillStyle = 'rgba(255,170,80,0.7)';
+    cx.fillText(`x² = ${x2.toFixed(3)}`, 20, H - 58);
+    cx.fillStyle = 'rgba(80,180,255,0.7)';
+    cx.fillText(`y² = ${y2.toFixed(3)}`, 20, H - 40);
+    cx.fillStyle = 'rgba(200,120,255,0.9)';
+    cx.fillText(`r² = ${(x2+y2).toFixed(3)}`, 20, H - 22);
+  }
+  requestAnimationFrame(drawD);
+}
+</script>
+</body>
+</html>

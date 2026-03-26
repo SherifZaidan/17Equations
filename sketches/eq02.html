@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>eq02 sketches — Logarithms log xy = log x + log y</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #07070f;
+  color: #ccc;
+  font-family: 'Georgia', serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 24px 80px;
+  gap: 64px;
+}
+h1 { font-size: .75rem; letter-spacing: .3em; text-transform: uppercase; color: #444; }
+.sketch { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 520px; }
+.sketch h2 { font-size: 1.25rem; color: #ddd; font-weight: normal; letter-spacing: .04em; }
+.sketch p  { font-size: .8rem; color: #555; line-height: 1.7; text-align: center; max-width: 420px; }
+canvas { border: 1px solid #111827; }
+</style>
+</head>
+<body>
+<h1>Logarithms · log xy = log x + log y · concept sketches</h1>
+
+<div class="sketch">
+  <h2>A — The Slide Rule</h2>
+  <canvas id="A" width="520" height="520"></canvas>
+  <p>Two logarithmic scales, one sliding past the other. Multiplying becomes physically adding distances — the mechancial calculator that ran the world for 350 years.</p>
+</div>
+
+<div class="sketch">
+  <h2>B — Number Line Warp</h2>
+  <canvas id="B" width="520" height="520"></canvas>
+  <p>A number line morphs between linear and logarithmic spacing. Equal distances on the log scale correspond to equal ratios — ×2 always looks the same.</p>
+</div>
+
+<div class="sketch">
+  <h2>C — Stacking Towers</h2>
+  <canvas id="C" width="520" height="520"></canvas>
+  <p>log(x) and log(y) as glowing bars that slide together and stack, matching the height of log(xy) exactly. The equation made visible.</p>
+</div>
+
+<div class="sketch">
+  <h2>E — Nature's Spiral</h2>
+  <canvas id="E" width="520" height="520"></canvas>
+  <p>The logarithmic spiral r = e^(bθ) — each quarter turn multiplies the radius by the same factor. Found in nautilus shells, hurricanes, galaxies, and sunflower seeds.</p>
+</div>
+
+<div class="sketch">
+  <h2>D — Exponential Tamed</h2>
+  <canvas id="D" width="520" height="520"></canvas>
+  <p>Compound growth on a linear axis rockets off the screen. The same data on a log axis becomes a perfect straight line — logarithms domesticate the infinite.</p>
+</div>
+
+<script>
+'use strict';
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const clamp = (v, lo, hi) => v < lo ? lo : v > hi ? hi : v;
+const smoothstep = t => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
+
+// ── Sketch A: Slide Rule ─────────────────────────────────────────────────────
+{
+  const cv = document.getElementById('A');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const t0 = performance.now();
+
+  const ruleW = W * 0.80;
+  const ruleX0 = (W - ruleW) / 2;
+
+  const examples = [
+    { x: 2,   y: 3,   xy: 6   },
+    { x: 2,   y: 4,   xy: 8   },
+    { x: 3,   y: 2.5, xy: 7.5 },
+    { x: 1.5, y: 4,   xy: 6   },
+  ];
+  const T_EACH = 5.5;
+  const CYCLE = T_EACH * examples.length;
+
+  const ticks = [
+    [1,true],[1.2,false],[1.5,false],[2,true],[2.5,false],[3,true],
+    [4,true],[5,true],[6,true],[7,true],[8,true],[9,true],[10,true],
+  ];
+
+  function lx(n, off = 0) {
+    return ruleX0 + Math.log10(n) * ruleW + off;
+  }
+
+  function drawRule(y0, h, isTop, slideOff) {
+    cx.save();
+    // body
+    const grad = cx.createLinearGradient(0, y0, 0, y0 + h);
+    if (isTop) {
+      grad.addColorStop(0, '#1e1500'); grad.addColorStop(1, '#100c00');
+    } else {
+      grad.addColorStop(0, '#120e00'); grad.addColorStop(1, '#1e1500');
+    }
+    cx.fillStyle = grad;
+    cx.fillRect(ruleX0, y0, ruleW, h);
+    cx.strokeStyle = isTop ? '#9a6820' : '#c08030';
+    cx.lineWidth = 1.5;
+    cx.strokeRect(ruleX0, y0, ruleW, h);
+
+    cx.beginPath(); cx.rect(ruleX0, y0, ruleW, h); cx.clip();
+
+    for (const [n, major] of ticks) {
+      const px = lx(n, slideOff);
+      const th = major ? 15 : 8;
+      cx.strokeStyle = isTop ? '#8a5e18' : '#b07828';
+      cx.lineWidth = major ? 1.5 : 0.7;
+      cx.beginPath();
+      if (isTop) {
+        cx.moveTo(px, y0 + h - 4 - th); cx.lineTo(px, y0 + h - 4);
+      } else {
+        cx.moveTo(px, y0 + 4); cx.lineTo(px, y0 + 4 + th);
+      }
+      cx.stroke();
+
+      if (major) {
+        cx.fillStyle = isTop ? '#b09030' : '#d4b040';
+        cx.font = '12px monospace';
+        cx.textAlign = 'center';
+        cx.fillText(n === 10 ? '10' : `${n}`, px, isTop ? y0 + 16 : y0 + h - 6);
+      }
+    }
+    cx.restore();
+  }
+
+  function drawA(ts) {
+    requestAnimationFrame(drawA);
+    const t = ((ts - t0) / 1000) % CYCLE;
+    const ei = Math.floor(t / T_EACH) % examples.length;
+    const et = (t % T_EACH) / T_EACH;
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    const { x, y, xy } = examples[ei];
+
+    // slide phase
+    let slideT;
+    if      (et < 0.15) slideT = 0;
+    else if (et < 0.40) slideT = smoothstep((et - 0.15) / 0.25);
+    else if (et < 0.80) slideT = 1;
+    else                slideT = 1 - smoothstep((et - 0.80) / 0.20);
+
+    const resultA = et > 0.46 && et < 0.84
+      ? smoothstep((et - 0.46) / 0.12)
+      : et >= 0.84 ? 1 - smoothstep((et - 0.84) / 0.16) : 0;
+
+    const slideOff = -slideT * Math.log10(x) * ruleW;
+
+    const topY = H / 2 - 56;
+    const botY = H / 2 + 12;
+    const rH = 44;
+
+    // rules
+    drawRule(topY, rH, true,  slideOff);
+    drawRule(botY, rH, false, 0);
+
+    // scale labels
+    cx.font = '9px monospace'; cx.fillStyle = 'rgba(200,170,60,0.35)';
+    cx.textAlign = 'right';
+    cx.fillText('C', ruleX0 - 6, topY + rH / 2 + 4);
+    cx.fillText('D', ruleX0 - 6, botY + rH / 2 + 4);
+
+    // blue hairline: top's "1" aligned to bottom's x
+    if (slideT > 0.04) {
+      const hx = lx(1, slideOff);
+      cx.globalAlpha = clamp(slideT * 4, 0, 1);
+      cx.strokeStyle = '#4cc9f0';
+      cx.lineWidth = 1.5;
+      cx.setLineDash([3, 3]);
+      cx.beginPath();
+      cx.moveTo(hx, topY - 5); cx.lineTo(hx, botY + rH + 5);
+      cx.stroke();
+      cx.setLineDash([]);
+      cx.globalAlpha = 1;
+    }
+
+    // red cursor: y on top → xy on bottom
+    if (resultA > 0.01) {
+      const curX = lx(y, slideOff);
+      cx.globalAlpha = resultA;
+      cx.strokeStyle = '#ff6b6b';
+      cx.lineWidth = 2;
+      cx.beginPath();
+      cx.moveTo(curX, topY - 7); cx.lineTo(curX, botY + rH + 7);
+      cx.stroke();
+      cx.fillStyle = '#ff6b6b';
+      cx.font = 'bold 14px monospace';
+      cx.textAlign = 'center';
+      cx.fillText(`${xy % 1 === 0 ? xy : xy.toFixed(1)}`, curX, botY + rH + 22);
+      cx.globalAlpha = 1;
+    }
+
+    // annotation: arrow showing the log(x) offset
+    if (slideT > 0.35 && slideT < 0.98) {
+      const aa = smoothstep((slideT - 0.35) / 0.25) * (1 - smoothstep((slideT - 0.92) / 0.08));
+      const ax1 = lx(1);
+      const ax2 = lx(1, slideOff);
+      const ay = topY - 20;
+      cx.globalAlpha = aa * 0.55;
+      cx.strokeStyle = '#4cc9f0';
+      cx.lineWidth = 1;
+      cx.beginPath(); cx.moveTo(ax1, ay); cx.lineTo(ax2, ay); cx.stroke();
+      cx.fillStyle = '#4cc9f0';
+      cx.font = '10px monospace';
+      cx.textAlign = 'center';
+      cx.fillText(`log(${x})`, (ax1 + ax2) / 2, ay - 5);
+      cx.globalAlpha = 1;
+    }
+
+    // main formula label
+    cx.textAlign = 'center';
+    cx.font = '15px Georgia';
+    cx.fillStyle = 'rgba(220,185,90,0.8)';
+    cx.fillText(`${x} × ${y} = ${xy % 1 === 0 ? xy : xy.toFixed(1)}`, W / 2, H * 0.18);
+    cx.font = '11px monospace';
+    cx.fillStyle = 'rgba(180,155,60,0.38)';
+    cx.fillText(`log(${x}) + log(${y}) = log(${xy % 1 === 0 ? xy : xy.toFixed(1)})`, W / 2, H * 0.18 + 20);
+
+    cx.textAlign = 'left';
+  }
+  requestAnimationFrame(drawA);
+}
+
+// ── Sketch B: Number Line Warp ───────────────────────────────────────────────
+{
+  const cv = document.getElementById('B');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const t0 = performance.now();
+
+  const CYCLE = 7.0;
+  // numbers to show: a mix of round numbers up to 1000
+  const nums = [1,2,3,4,5,6,7,8,9,10,20,30,50,100,200,500,1000];
+  const maxN = 1000;
+  const axY = H / 2;
+  const axL = W * 0.08, axR = W * 0.92;
+  const axW = axR - axL;
+
+  function linPos(n) { return axL + (n - 1) / (maxN - 1) * axW; }
+  function logPos(n) { return axL + Math.log10(n) / Math.log10(maxN) * axW; }
+
+  const highlights = [1, 10, 100, 1000]; // powers of 10 — equally spaced on log
+
+  function drawB(ts) {
+    requestAnimationFrame(drawB);
+    const t = ((ts - t0) / 1000) % CYCLE;
+
+    // morph: 0-1.5 linear hold, 1.5-3.5 morph to log, 3.5-5.5 log hold, 5.5-7 morph back
+    let morphT;
+    if      (t < 1.5) morphT = 0;
+    else if (t < 3.5) morphT = smoothstep((t - 1.5) / 2.0);
+    else if (t < 5.5) morphT = 1;
+    else              morphT = 1 - smoothstep((t - 5.5) / 1.5);
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    // axis line
+    cx.strokeStyle = 'rgba(255,255,255,0.1)';
+    cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(axL, axY); cx.lineTo(axR, axY); cx.stroke();
+
+    // scale label
+    cx.textAlign = 'center';
+    cx.font = '11px monospace';
+    const label = morphT < 0.5 ? `linear scale` : `logarithmic scale`;
+    const labelA = morphT < 0.5 ? (1 - morphT * 1.5) : smoothstep((morphT - 0.5) * 2);
+    cx.fillStyle = `rgba(180,180,180,${0.35 * labelA})`;
+    cx.fillText(label, W / 2, H * 0.28);
+
+    // tick marks
+    for (const n of nums) {
+      const px = lerp(linPos(n), logPos(n), morphT);
+      const isHighlight = highlights.includes(n);
+      const isPow10 = [1,10,100,1000].includes(n);
+
+      cx.strokeStyle = isHighlight ? '#f4a261' : 'rgba(255,255,255,0.25)';
+      cx.lineWidth = isHighlight ? 2 : 1;
+      const th = isHighlight ? 18 : 10;
+      cx.beginPath(); cx.moveTo(px, axY - th); cx.lineTo(px, axY + th); cx.stroke();
+
+      if (isHighlight || n <= 10 || n === 50 || n === 500) {
+        cx.fillStyle = isHighlight ? '#f4a261' : 'rgba(200,200,200,0.45)';
+        cx.font = isHighlight ? 'bold 12px monospace' : '10px monospace';
+        cx.fillText(`${n}`, px, axY - th - 6);
+      }
+    }
+
+    // "×10" brackets on log scale — equally spaced
+    if (morphT > 0.3) {
+      const ba = smoothstep((morphT - 0.3) / 0.4);
+      const pairs = [[1,10],[10,100],[100,1000]];
+      for (const [a, b] of pairs) {
+        const x1 = lerp(linPos(a), logPos(a), morphT);
+        const x2 = lerp(linPos(b), logPos(b), morphT);
+        const by = axY + 36;
+        cx.globalAlpha = ba * 0.55;
+        cx.strokeStyle = '#4cc9f0';
+        cx.lineWidth = 1;
+        cx.beginPath();
+        cx.moveTo(x1, by - 5); cx.lineTo(x1, by + 5);
+        cx.moveTo(x1, by); cx.lineTo(x2, by);
+        cx.moveTo(x2, by - 5); cx.lineTo(x2, by + 5);
+        cx.stroke();
+        cx.fillStyle = '#4cc9f0';
+        cx.font = '10px monospace';
+        cx.fillText('× 10', (x1 + x2) / 2, by + 16);
+        cx.globalAlpha = 1;
+      }
+    }
+
+    // annotation at far right (1000 gets squished on linear)
+    if (morphT < 0.5) {
+      const a = 1 - morphT * 2;
+      cx.globalAlpha = a * 0.6;
+      cx.fillStyle = '#e76f51';
+      cx.font = '10px monospace';
+      cx.fillText('most numbers invisible here →', axR - 4, axY - 28);
+      cx.textAlign = 'right';
+      cx.globalAlpha = 1;
+    }
+
+    cx.textAlign = 'left';
+  }
+  requestAnimationFrame(drawB);
+}
+
+// ── Sketch C: Stacking Towers ────────────────────────────────────────────────
+{
+  const cv = document.getElementById('C');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const t0 = performance.now();
+
+  // cycle through different x,y pairs
+  const pairs = [[2,3],[4,5],[3,8],[2,16],[5,4]];
+  const T_EACH = 6.0;
+  const CYCLE = T_EACH * pairs.length;
+
+  const baseY = H * 0.78;
+  const maxH  = H * 0.60;
+  const barW  = W * 0.10;
+
+  function barH(n) { return Math.log10(n) / Math.log10(100) * maxH; }
+
+  function drawBar(x, h, color, alpha = 1) {
+    if (h <= 0) return;
+    const grd = cx.createLinearGradient(0, baseY - h, 0, baseY);
+    grd.addColorStop(0, color + 'ff');
+    grd.addColorStop(1, color + '33');
+    cx.globalAlpha = alpha;
+    cx.fillStyle = grd;
+    cx.fillRect(x - barW / 2, baseY - h, barW, h);
+    cx.strokeStyle = color + 'aa';
+    cx.lineWidth = 1.5;
+    cx.strokeRect(x - barW / 2, baseY - h, barW, h);
+    cx.globalAlpha = 1;
+  }
+
+  function drawC(ts) {
+    requestAnimationFrame(drawC);
+    const t = ((ts - t0) / 1000) % CYCLE;
+    const pi = Math.floor(t / T_EACH) % pairs.length;
+    const et = (t % T_EACH) / T_EACH; // 0-1 within this example
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    const [xv, yv] = pairs[pi];
+    const xyv = xv * yv;
+
+    const hx = barH(xv);
+    const hy = barH(yv);
+    const hxy = barH(xyv);
+
+    // phases: 0-0.15 show x,y bars; 0.15-0.5 stack x onto y; 0.5-0.85 hold at xy; 0.85-1 return
+    let stackT;
+    if      (et < 0.12) stackT = 0;
+    else if (et < 0.45) stackT = smoothstep((et - 0.12) / 0.33);
+    else if (et < 0.82) stackT = 1;
+    else                stackT = 1 - smoothstep((et - 0.82) / 0.18);
+
+    const xBarX  = W * 0.25;
+    const yBarX  = W * 0.50;
+    const xyBarX = W * 0.75;
+
+    // x bar slides from xBarX toward yBarX and lifts to top of y bar
+    const xCurX = lerp(xBarX, yBarX, stackT);
+    const xLiftY = stackT * hy; // x bar rises above base y-coord
+
+    // draw xy reference bar (faint outline)
+    cx.globalAlpha = 0.18;
+    cx.strokeStyle = '#ffffff';
+    cx.lineWidth = 1;
+    cx.setLineDash([4, 4]);
+    cx.strokeRect(xyBarX - barW / 2, baseY - hxy, barW, hxy);
+    cx.setLineDash([]);
+    cx.globalAlpha = 1;
+
+    // draw y bar
+    drawBar(yBarX, hy, '#7b68ee');
+
+    // draw x bar (slides and stacks)
+    cx.save();
+    cx.translate(0, -xLiftY);
+    drawBar(xCurX, hx, '#f4a261');
+    cx.restore();
+
+    // draw xy bar when stacked
+    if (stackT > 0.85) {
+      const a = smoothstep((stackT - 0.85) / 0.15);
+      drawBar(xyBarX, hxy, '#2a9d8f', a);
+    }
+
+    // labels below bars
+    cx.textAlign = 'center';
+    const labelY = baseY + 20;
+    cx.font = '12px monospace';
+
+    cx.fillStyle = '#f4a261';
+    cx.fillText(`log(${xv})`, xCurX, labelY - xLiftY);
+
+    cx.fillStyle = '#7b68ee';
+    cx.fillText(`log(${yv})`, yBarX, labelY);
+
+    cx.fillStyle = stackT > 0.85 ? '#2a9d8f' : 'rgba(255,255,255,0.18)';
+    cx.fillText(`log(${xyv})`, xyBarX, labelY);
+
+    // baseline
+    cx.strokeStyle = 'rgba(255,255,255,0.12)';
+    cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(W * 0.1, baseY); cx.lineTo(W * 0.9, baseY); cx.stroke();
+
+    // equation display
+    cx.font = '15px Georgia';
+    cx.fillStyle = 'rgba(220,190,110,0.75)';
+    cx.fillText(`log(${xv}) + log(${yv}) = log(${xyv})`, W / 2, H * 0.12);
+    cx.font = '11px monospace';
+    cx.fillStyle = 'rgba(180,155,70,0.38)';
+    cx.fillText(`${xv} × ${yv} = ${xyv}`, W / 2, H * 0.12 + 20);
+
+    // height annotations on bars
+    if (stackT < 0.1) {
+      const annotA = 1 - stackT * 10;
+      cx.globalAlpha = annotA * 0.5;
+      cx.strokeStyle = '#f4a261';
+      cx.lineWidth = 1;
+      cx.setLineDash([2, 2]);
+      cx.beginPath(); cx.moveTo(xBarX + barW/2 + 4, baseY - hx); cx.lineTo(xBarX + barW/2 + 18, baseY - hx); cx.stroke();
+      cx.beginPath(); cx.moveTo(xBarX + barW/2 + 4, baseY); cx.lineTo(xBarX + barW/2 + 18, baseY); cx.stroke();
+      cx.beginPath(); cx.moveTo(xBarX + barW/2 + 11, baseY - hx); cx.lineTo(xBarX + barW/2 + 11, baseY); cx.stroke();
+      cx.setLineDash([]);
+      cx.globalAlpha = 1;
+    }
+
+    cx.textAlign = 'left';
+  }
+  requestAnimationFrame(drawC);
+}
+
+// ── Sketch D: Exponential Tamed ──────────────────────────────────────────────
+{
+  const cv = document.getElementById('D');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const t0 = performance.now();
+
+  const CYCLE = 8.0;
+  const midX = W / 2;
+  const plotL = W * 0.10, plotR = W * 0.45;
+  const plotL2 = W * 0.55, plotR2 = W * 0.90;
+  const plotT = H * 0.12, plotB = H * 0.82;
+  const plotH = plotB - plotT;
+  const plotW = plotR - plotL;
+
+  // data: growth doubling every step, n steps
+  const N = 12;
+  const steps = Array.from({ length: N }, (_, i) => ({ t: i, v: Math.pow(2, i) }));
+  const maxV = steps[N - 1].v; // 2^11 = 2048
+
+  function linY(v) { return plotB - (v / maxV) * plotH; }
+  function logY(v) { return plotB - (Math.log2(v) / Math.log2(maxV)) * plotH; }
+  function tX(i, pL, pR) { return pL + (i / (N - 1)) * (pR - pL); }
+
+  function drawPanel(pL, pR, yFn, label, color) {
+    const pW = pR - pL;
+
+    // axis box
+    cx.strokeStyle = 'rgba(255,255,255,0.1)';
+    cx.lineWidth = 1;
+    cx.strokeRect(pL, plotT, pW, plotH);
+
+    // y-axis grid lines
+    const gridVals = [1, 4, 16, 64, 256, 1024, 2048];
+    for (const v of gridVals) {
+      const gy = yFn(v);
+      if (gy < plotT || gy > plotB) continue;
+      cx.strokeStyle = 'rgba(255,255,255,0.05)';
+      cx.lineWidth = 1;
+      cx.beginPath(); cx.moveTo(pL, gy); cx.lineTo(pR, gy); cx.stroke();
+      cx.fillStyle = 'rgba(255,255,255,0.2)';
+      cx.font = '8px monospace';
+      cx.textAlign = 'right';
+      cx.fillText(`${v}`, pL - 3, gy + 3);
+    }
+
+    cx.fillStyle = 'rgba(255,255,255,0.3)';
+    cx.font = '9px monospace';
+    cx.textAlign = 'center';
+    cx.fillText(label, pL + pW / 2, plotT - 8);
+
+    return pW;
+  }
+
+  function drawD(ts) {
+    requestAnimationFrame(drawD);
+    const t = ((ts - t0) / 1000) % CYCLE;
+
+    // t in 0..CYCLE: animate a dot tracing from left to right
+    // 0-0.5: pause, 0.5-6.5: trace, 6.5-8: hold
+    let progress;
+    if      (t < 0.5)   progress = 0;
+    else if (t < 6.5)   progress = smoothstep((t - 0.5) / 6.0);
+    else                progress = 1;
+
+    const activeStep = progress * (N - 1);
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    // divider
+    cx.strokeStyle = 'rgba(255,255,255,0.06)';
+    cx.lineWidth = 1;
+    cx.setLineDash([4, 6]);
+    cx.beginPath(); cx.moveTo(midX, plotT - 20); cx.lineTo(midX, plotB + 30); cx.stroke();
+    cx.setLineDash([]);
+
+    drawPanel(plotL,  plotR,  linY, 'linear scale', '#f4a261');
+    drawPanel(plotL2, plotR2, logY, 'log scale',    '#2a9d8f');
+
+    // draw curves up to progress
+    for (let pass = 0; pass < 2; pass++) {
+      const pL = pass === 0 ? plotL : plotL2;
+      const pR = pass === 0 ? plotR : plotR2;
+      const yFn = pass === 0 ? linY : logY;
+      const color = pass === 0 ? '#f4a261' : '#2a9d8f';
+
+      cx.save();
+      cx.beginPath(); cx.rect(pL, plotT, pR - pL, plotH); cx.clip();
+
+      // curve line
+      cx.strokeStyle = color;
+      cx.lineWidth = 1.5;
+      cx.globalAlpha = 0.55;
+      cx.beginPath();
+      let started = false;
+      for (let i = 0; i < N && i <= activeStep + 0.01; i++) {
+        const x = tX(i, pL, pR);
+        const y = yFn(steps[i].v);
+        if (y < plotT) { cx.globalAlpha = 0; break; }
+        if (!started) { cx.moveTo(x, y); started = true; }
+        else cx.lineTo(x, y);
+      }
+      cx.stroke();
+      cx.globalAlpha = 1;
+
+      // dots
+      for (let i = 0; i < N && i <= activeStep; i++) {
+        const x = tX(i, pL, pR);
+        const y = yFn(steps[i].v);
+        if (y < plotT - 5) continue;
+        const isActive = i === Math.floor(activeStep);
+        cx.beginPath(); cx.arc(x, y, isActive ? 5 : 3, 0, Math.PI * 2);
+        cx.fillStyle = color;
+        cx.globalAlpha = isActive ? 1 : 0.55;
+        cx.fill();
+        cx.globalAlpha = 1;
+      }
+
+      cx.restore();
+    }
+
+    // "off the chart" label on linear when high values
+    if (activeStep > 7) {
+      const a = smoothstep((activeStep - 7) / 2);
+      cx.globalAlpha = a * 0.7;
+      cx.fillStyle = '#e76f51';
+      cx.font = '9px monospace';
+      cx.textAlign = 'center';
+      cx.fillText('↑ off the chart', plotL + plotW / 2, plotT + 12);
+      cx.globalAlpha = 1;
+    }
+
+    // value label
+    const si = Math.min(Math.floor(activeStep), N - 1);
+    cx.textAlign = 'center';
+    cx.font = '11px monospace';
+    cx.fillStyle = 'rgba(220,190,100,0.65)';
+    cx.fillText(`2^${si} = ${steps[si].v}`, W / 2, plotB + 20);
+
+    cx.font = '14px Georgia';
+    cx.fillStyle = 'rgba(220,190,90,0.7)';
+    cx.fillText('log(2ⁿ) = n · log 2', W / 2, H * 0.92);
+
+    cx.textAlign = 'left';
+  }
+  requestAnimationFrame(drawD);
+}
+
+// ── Sketch E: Nature — The Logarithmic Spiral ────────────────────────────────
+{
+  const cv = document.getElementById('E');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const t0 = performance.now();
+
+  const cx0 = W * 0.50, cy0 = H * 0.52;
+  const b = 0.31;           // spiral tightness: r = e^(b*θ)
+  const CYCLE = 12.0;
+
+  const growthFactor = Math.exp(b * Math.PI / 2); // ratio per quarter turn
+
+  // scale so spiral fills canvas: at thetaMax, r ≈ W*0.46
+  const thetaMax = 4.2 * Math.PI;
+  const rScale = (W * 0.46) / Math.exp(b * thetaMax);
+
+  function spiralR(theta) { return rScale * Math.exp(b * theta); }
+
+  function drawE(ts) {
+    requestAnimationFrame(drawE);
+    const t = ((ts - t0) / 1000) % CYCLE;
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    // Phase: 0-1 fade in, 1-5 spiral draws itself, 5-8 full spiral + markers, 8-12 hold/fade
+    const drawProgress = t < 1 ? 0 : t < 5 ? smoothstep((t - 1) / 4) : 1;
+    const markerAlpha  = t < 5 ? 0 : t < 7 ? smoothstep((t - 5) / 2) : 1;
+
+    const thetaDraw = drawProgress * thetaMax;
+
+    // faint radial grid lines every 90°
+    for (let a = 0; a < 2 * Math.PI; a += Math.PI / 2) {
+      const len = spiralR(thetaMax) * 1.1;
+      cx.strokeStyle = 'rgba(255,255,255,0.04)';
+      cx.lineWidth = 1;
+      cx.beginPath();
+      cx.moveTo(cx0, cy0);
+      cx.lineTo(cx0 + Math.cos(a) * len, cy0 + Math.sin(a) * len);
+      cx.stroke();
+    }
+
+    // draw spiral path
+    cx.save();
+    cx.beginPath();
+    const steps = 600;
+    let first = true;
+    for (let i = 0; i <= steps; i++) {
+      const theta = (i / steps) * thetaDraw;
+      const r = spiralR(theta);
+      const x = cx0 + Math.cos(theta - Math.PI * 0.5) * r;
+      const y = cy0 + Math.sin(theta - Math.PI * 0.5) * r;
+      if (r > W * 0.52) break;
+      if (first) { cx.moveTo(x, y); first = false; }
+      else cx.lineTo(x, y);
+    }
+
+    // gradient stroke: inner cyan → outer amber
+    const outerR = spiralR(thetaDraw);
+    const grd = cx.createRadialGradient(cx0, cy0, 0, cx0, cy0, Math.min(outerR, W * 0.5));
+    grd.addColorStop(0,   '#4cc9f0cc');
+    grd.addColorStop(0.5, '#7b68eecc');
+    grd.addColorStop(1,   '#f4a261cc');
+    cx.strokeStyle = grd;
+    cx.lineWidth = 2;
+    cx.stroke();
+    cx.restore();
+
+    // ×k markers at each quarter-turn intersection with the spiral
+    if (markerAlpha > 0.01) {
+      // show 4 pairs of adjacent points, one quarter turn apart
+      const baseThetas = [
+        0.5 * Math.PI, Math.PI, 1.5 * Math.PI, 2 * Math.PI,
+        2.5 * Math.PI, 3 * Math.PI, 3.5 * Math.PI, 4 * Math.PI,
+      ];
+
+      for (let i = 0; i < baseThetas.length - 1; i++) {
+        const th0 = baseThetas[i];
+        const th1 = baseThetas[i + 1];
+        if (th1 > thetaDraw) break;
+
+        const r0 = spiralR(th0);
+        const r1 = spiralR(th1);
+        if (r0 > W * 0.48 || r1 > W * 0.48) break;
+
+        const x0 = cx0 + Math.cos(th0 - Math.PI * 0.5) * r0;
+        const y0p = cy0 + Math.sin(th0 - Math.PI * 0.5) * r0;
+        const x1 = cx0 + Math.cos(th1 - Math.PI * 0.5) * r1;
+        const y1 = cy0 + Math.sin(th1 - Math.PI * 0.5) * r1;
+
+        cx.globalAlpha = markerAlpha * 0.9;
+
+        // dots at each point
+        cx.beginPath(); cx.arc(x0, y0p, 4, 0, Math.PI * 2);
+        cx.fillStyle = '#f4a261'; cx.fill();
+        cx.beginPath(); cx.arc(x1, y1, 4, 0, Math.PI * 2);
+        cx.fillStyle = '#f4a261'; cx.fill();
+
+        // arc between them showing the ×factor
+        const midTh = (th0 + th1) / 2;
+        const midR  = spiralR(midTh) * 0.72;
+        const mx = cx0 + Math.cos(midTh - Math.PI * 0.5) * midR;
+        const my = cy0 + Math.sin(midTh - Math.PI * 0.5) * midR;
+
+        if (i < 3) {
+          cx.font = '10px monospace';
+          cx.fillStyle = '#f4a261';
+          cx.textAlign = 'center';
+          cx.fillText(`×${growthFactor.toFixed(2)}`, mx, my);
+        }
+
+        cx.globalAlpha = 1;
+      }
+    }
+
+    // center dot
+    cx.beginPath(); cx.arc(cx0, cy0, 3, 0, Math.PI * 2);
+    cx.fillStyle = 'rgba(255,255,255,0.3)'; cx.fill();
+
+    // labels
+    cx.textAlign = 'center';
+    cx.font = '13px Georgia';
+    cx.fillStyle = 'rgba(200,180,100,0.65)';
+    cx.fillText('r = e^(bθ)  —  equal angles, equal ratios', W / 2, H * 0.91);
+
+    cx.font = '10px monospace';
+    cx.fillStyle = 'rgba(150,140,100,0.35)';
+    cx.fillText('nautilus · hurricane · galaxy · sunflower', W / 2, H * 0.91 + 17);
+
+    cx.textAlign = 'left';
+  }
+  requestAnimationFrame(drawE);
+}
+</script>
+</body>
+</html>

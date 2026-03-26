@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>eq12 sketches — Thermodynamics dS ≥ 0</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #07070f;
+  color: #ccc;
+  font-family: 'Georgia', serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 24px 80px;
+  gap: 64px;
+}
+h1 {
+  font-size: .75rem;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  color: #444;
+}
+.sketch { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 520px; }
+.sketch h2 { font-size: 1.25rem; color: #ddd; font-weight: normal; letter-spacing: .04em; }
+.sketch p  { font-size: .8rem; color: #555; line-height: 1.7; text-align: center; max-width: 420px; }
+canvas { border: 1px solid #111827; }
+</style>
+</head>
+<body>
+<h1>Thermodynamics · dS ≥ 0 · concept sketches</h1>
+
+<div class="sketch">
+  <h2>A — Ink Drop Diffusion</h2>
+  <canvas id="A" width="520" height="520"></canvas>
+  <p>Particles start packed in one corner and diffuse irreversibly across the canvas. The entropy S(t) plots live as a monotonically rising curve — disorder only ever increases.</p>
+</div>
+
+<div class="sketch">
+  <h2>B — Heat Death of a Grid</h2>
+  <canvas id="B" width="520" height="520"></canvas>
+  <p>Hot and cold cells exchange energy with neighbors. Temperature differences smooth out toward uniform lukewarm equilibrium — the inevitable fate of any isolated system.</p>
+</div>
+
+<div class="sketch">
+  <h2>C — The Unmixable Mix</h2>
+  <canvas id="C" width="520" height="520"></canvas>
+  <p>Two particle clouds (red and blue) start separated, collide, and mix irreversibly. Mixing entropy rises from 0 to maximum. A brief time-reversal fantasy shows what un-mixing would look like — then reality reasserts itself.</p>
+</div>
+
+<div class="sketch">
+  <h2>D — Phase Space Spreading</h2>
+  <canvas id="D" width="520" height="520"></canvas>
+  <p>A tight cluster of particles in (x, v) phase space spreads and fills the available volume. Entropy is the log of occupied phase space — it only grows as the swarm disperses.</p>
+</div>
+
+<script>
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = t => t * t * (3 - 2 * t);
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SKETCH A — Ink Drop Diffusion
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const cv = document.getElementById('A');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const startTime = performance.now();
+
+  const CYCLE = 8.0;
+  const N = 300;
+  const PLOT_H = 100;
+  const CANVAS_H = H - PLOT_H - 20;
+
+  // Each particle: x, y, vx, vy
+  let particles = [];
+  const DIFFUSE = 0.018;
+
+  function reset() {
+    particles = [];
+    for (let i = 0; i < N; i++) {
+      particles.push({
+        x: lerp(0.05, 0.25, Math.random()),
+        y: lerp(0.05, 0.25, Math.random()),
+        hue: lerp(180, 220, Math.random()),
+      });
+    }
+  }
+  reset();
+
+  function entropy() {
+    // Shannon entropy over a 10x10 grid
+    const G = 10;
+    const counts = new Float32Array(G * G);
+    for (const p of particles) {
+      const gx = clamp(Math.floor(p.x * G), 0, G - 1);
+      const gy = clamp(Math.floor(p.y * G), 0, G - 1);
+      counts[gy * G + gx]++;
+    }
+    let S = 0;
+    for (let i = 0; i < G * G; i++) {
+      const prob = counts[i] / N;
+      if (prob > 0) S -= prob * Math.log(prob);
+    }
+    return S / Math.log(G * G); // normalize to [0,1]
+  }
+
+  const entropyHistory = [];
+  const MAX_HIST = 300;
+
+  function drawA(ts) {
+    requestAnimationFrame(drawA);
+    const elapsed = ((ts - startTime) / 1000) % CYCLE;
+    const dt = 0.016;
+
+    if (elapsed < 0.1 && entropyHistory.length > 10) {
+      reset();
+      entropyHistory.length = 0;
+    }
+
+    // Diffuse particles
+    if (elapsed > 0.3) {
+      for (const p of particles) {
+        p.x = clamp(p.x + (Math.random() - 0.5) * DIFFUSE, 0, 1);
+        p.y = clamp(p.y + (Math.random() - 0.5) * DIFFUSE, 0, 1);
+      }
+    }
+
+    const S = entropy();
+    if (entropyHistory.length >= MAX_HIST) entropyHistory.shift();
+    entropyHistory.push(S);
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    // Draw particles
+    for (const p of particles) {
+      const px = p.x * W;
+      const py = p.y * CANVAS_H;
+      cx.beginPath();
+      cx.arc(px, py, 2.5, 0, Math.PI * 2);
+      cx.fillStyle = `hsla(${p.hue}, 80%, 65%, 0.7)`;
+      cx.fill();
+    }
+
+    // Entropy plot area
+    const plotY = CANVAS_H + 20;
+    cx.strokeStyle = 'rgba(255,255,255,0.06)';
+    cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(30, plotY); cx.lineTo(W - 10, plotY); cx.stroke();
+    cx.beginPath(); cx.moveTo(30, plotY); cx.lineTo(30, plotY + PLOT_H); cx.stroke();
+
+    cx.fillStyle = 'rgba(200,200,255,0.25)';
+    cx.font = '10px monospace';
+    cx.fillText('S', 8, plotY + 8);
+    cx.fillText('dS ≥ 0', W - 54, plotY - 6);
+
+    if (entropyHistory.length > 1) {
+      cx.strokeStyle = 'rgba(120, 200, 255, 0.85)';
+      cx.lineWidth = 1.5;
+      cx.beginPath();
+      for (let i = 0; i < entropyHistory.length; i++) {
+        const x = 30 + (i / MAX_HIST) * (W - 40);
+        const y = plotY + PLOT_H - entropyHistory[i] * (PLOT_H - 8);
+        if (i === 0) cx.moveTo(x, y); else cx.lineTo(x, y);
+      }
+      cx.stroke();
+    }
+  }
+  requestAnimationFrame(drawA);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SKETCH B — Heat Death of a Grid
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const cv = document.getElementById('B');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const startTime = performance.now();
+
+  const G = 30;
+  const CELL = Math.floor(W / G);
+  const CYCLE = 10.0;
+  const EXCHANGE_RATE = 0.04;
+
+  let grid = new Float32Array(G * G);
+  let lastTime = 0;
+
+  function reset() {
+    for (let y = 0; y < G; y++) {
+      for (let x = 0; x < G; x++) {
+        // Hot top-left, cold bottom-right, random elsewhere
+        const isHot = x < G / 3 && y < G / 3;
+        const isCold = x > 2 * G / 3 && y > 2 * G / 3;
+        grid[y * G + x] = isHot ? 0.85 + Math.random() * 0.15
+                         : isCold ? Math.random() * 0.15
+                         : 0.3 + Math.random() * 0.4;
+      }
+    }
+  }
+  reset();
+
+  function stepGrid() {
+    const next = new Float32Array(grid);
+    for (let y = 0; y < G; y++) {
+      for (let x = 0; x < G; x++) {
+        const i = y * G + x;
+        const neighbors = [];
+        if (x > 0) neighbors.push(y * G + (x - 1));
+        if (x < G - 1) neighbors.push(y * G + (x + 1));
+        if (y > 0) neighbors.push((y - 1) * G + x);
+        if (y < G - 1) neighbors.push((y + 1) * G + x);
+        for (const j of neighbors) {
+          const diff = grid[j] - grid[i];
+          next[i] += diff * EXCHANGE_RATE;
+        }
+      }
+    }
+    grid = next;
+  }
+
+  function gridEntropy() {
+    // Variance from mean — proxy for remaining structure
+    const mean = grid.reduce((a, b) => a + b) / (G * G);
+    const variance = grid.reduce((s, v) => s + (v - mean) ** 2, 0) / (G * G);
+    return variance;
+  }
+
+  const entropyProxy = [];
+
+  function drawB(ts) {
+    requestAnimationFrame(drawB);
+    const elapsed = ((ts - startTime) / 1000) % CYCLE;
+
+    if (elapsed < 0.1 && entropyProxy.length > 10) {
+      reset();
+      entropyProxy.length = 0;
+    }
+
+    if (elapsed > 0.5) {
+      stepGrid();
+      entropyProxy.push(gridEntropy());
+      if (entropyProxy.length > 200) entropyProxy.shift();
+    }
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    // Draw grid
+    const offsetX = Math.floor((W - G * CELL) / 2);
+    const offsetY = 16;
+    for (let y = 0; y < G; y++) {
+      for (let x = 0; x < G; x++) {
+        const v = grid[y * G + x];
+        // Cold: deep blue (0,0,80) → hot: orange-white (255,180,60)
+        const r = Math.round(lerp(10, 255, v));
+        const g = Math.round(lerp(20, 160, v * v));
+        const b = Math.round(lerp(80, 40, v));
+        cx.fillStyle = `rgb(${r},${g},${b})`;
+        cx.fillRect(offsetX + x * CELL, offsetY + y * CELL, CELL - 1, CELL - 1);
+      }
+    }
+
+    // Variance plot (decreases toward zero = heat death)
+    const plotY = offsetY + G * CELL + 16;
+    const plotH = H - plotY - 12;
+    cx.strokeStyle = 'rgba(255,255,255,0.06)';
+    cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(30, plotY); cx.lineTo(W - 10, plotY); cx.stroke();
+    cx.beginPath(); cx.moveTo(30, plotY + plotH); cx.lineTo(W - 10, plotY + plotH); cx.stroke();
+
+    cx.fillStyle = 'rgba(200,200,255,0.3)';
+    cx.font = '10px monospace';
+    cx.fillText('ΔT', 8, plotY + 8);
+    cx.fillText('→ 0', W - 28, plotY + plotH - 4);
+
+    if (entropyProxy.length > 1) {
+      const maxV = entropyProxy[0] || 0.01;
+      cx.strokeStyle = 'rgba(255, 140, 60, 0.8)';
+      cx.lineWidth = 1.5;
+      cx.beginPath();
+      for (let i = 0; i < entropyProxy.length; i++) {
+        const x = 30 + (i / 200) * (W - 40);
+        const y = plotY + plotH - (entropyProxy[i] / maxV) * (plotH - 4);
+        if (i === 0) cx.moveTo(x, y); else cx.lineTo(x, y);
+      }
+      cx.stroke();
+    }
+  }
+  requestAnimationFrame(drawB);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SKETCH C — The Unmixable Mix
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const cv = document.getElementById('C');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+
+  const N = 110;       // particles per cloud
+
+  // Seeded RNG so layout is deterministic
+  function mkRng(seed) {
+    let s = seed | 0;
+    return () => { s = (Math.imul(s, 1664525) + 1013904223) | 0; return (s >>> 0) / 4294967296; };
+  }
+  const rng = mkRng(42);
+
+  // Quadratic bezier
+  const bq = (u, p0, p1, p2) => { const v = 1 - u; return v*v*p0 + 2*v*u*p1 + u*u*p2; };
+
+  // Particle layout: 3 key positions per particle
+  //   os  — off-screen start (far left / far right)
+  //   cs  — initial cloud position (left side / right side)
+  //   mx  — final mixed position (scattered across center)
+  // Movement uses bezier cs→mx; reversed bezier mx→cs for time reversal.
+  const FIELD_H = H - 110; // canvas area for particles; bottom reserved for time axis
+
+  const csx = [], csy = [];
+  const mxx = [], mxy = [];
+  const cpx = [], cpy = []; // bezier control points for cs↔mx arc
+  const delay = [];         // per-particle stagger [0..0.35]
+  const sz   = [];          // radius variation
+
+  for (let i = 0; i < N * 2; i++) {
+    const isRed = i < N;
+
+    // Cloud: compact disk, red at ~22%, blue at ~78%
+    const angle = rng() * Math.PI * 2;
+    const r = Math.sqrt(rng()) * 46;
+    csx.push((isRed ? W * 0.22 : W * 0.78) + Math.cos(angle) * r * 0.9);
+    csy.push(FIELD_H * 0.46 + Math.sin(angle) * r * 0.82);
+
+    // Mixed: scattered across most of the field
+    mxx.push(W * 0.12 + rng() * W * 0.76);
+    mxy.push(FIELD_H * 0.08 + rng() * FIELD_H * 0.8);
+
+    // Bezier control point: perpendicular nudge gives graceful arc
+    const midX = (csx[i] + mxx[i]) / 2;
+    const midY = (csy[i] + mxy[i]) / 2;
+    const dx = mxx[i] - csx[i], dy = mxy[i] - csy[i];
+    const len = Math.sqrt(dx*dx + dy*dy) || 1;
+    const perp = (rng() - 0.5) * 90;
+    cpx.push(midX + (-dy / len) * perp);
+    cpy.push(midY + ( dx / len) * perp);
+
+    delay.push(rng() * 0.35);
+    sz.push(2.6 + rng() * 1.4);
+  }
+
+  // Phase boundaries (seconds) — no fly-in, start directly at cloud positions
+  const T_MIX   = 4.2;  // mix complete (marker reaches right end)
+  const T_HOLD  = 5.2;  // brief hold fully mixed
+  const T_UNMIX = 9.4;  // unmix complete (marker back at left)
+  const CYCLE   = 10.0; // rest at clouds, then loop
+
+  let animStart = null;
+
+  function drawC(ts) {
+    requestAnimationFrame(drawC);
+    if (!animStart) animStart = ts;
+    const t = ((ts - animStart) / 1000) % CYCLE;
+
+    const isReversing = t > T_HOLD && t <= T_UNMIX;
+
+    // Background
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    // Subtle reddish vignette during reversal
+    if (isReversing) {
+      const pulse = 0.07 + 0.03 * Math.sin(ts * 0.004);
+      const vg = cx.createRadialGradient(W/2, FIELD_H/2, FIELD_H*0.15, W/2, FIELD_H/2, FIELD_H*0.85);
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, `rgba(150,15,15,${pulse})`);
+      cx.fillStyle = vg;
+      cx.fillRect(0, 0, W, FIELD_H);
+    }
+
+    // Draw particles — positions computed analytically, always with gentle oscillation
+    for (let i = 0; i < N * 2; i++) {
+      const isRed = i < N;
+      // Per-particle stagger: start early particles first, last ones catch up by end
+      const tStart  = delay[i] * 0.5;
+      const tStartR = T_HOLD + delay[i] * 0.5;
+      let px, py;
+
+      if (t <= T_MIX) {
+        const u = smoothstep(clamp((t - tStart) / (T_MIX - tStart), 0, 1));
+        px = bq(u, csx[i], cpx[i], mxx[i]);
+        py = bq(u, csy[i], cpy[i], mxy[i]);
+      } else if (t <= T_HOLD) {
+        px = mxx[i];
+        py = mxy[i];
+      } else if (t <= T_UNMIX) {
+        const u = 1 - smoothstep(clamp((t - tStartR) / (T_UNMIX - tStartR), 0, 1));
+        px = bq(u, csx[i], cpx[i], mxx[i]);
+        py = bq(u, csy[i], cpy[i], mxy[i]);
+      } else {
+        // Resting at cloud position
+        px = csx[i];
+        py = csy[i];
+      }
+
+      // Gentle oscillation always present
+      const jt = ts * 0.00075 + i * 0.44;
+      px += Math.sin(jt * 1.05 + i) * 1.8;
+      py += Math.cos(jt * 1.48 + i * 0.6) * 1.8;
+
+      cx.beginPath();
+      cx.arc(px, py, sz[i], 0, Math.PI * 2);
+      if (isRed) {
+        cx.fillStyle = isReversing ? 'rgba(255,65,45,0.82)' : 'rgba(255,105,70,0.82)';
+      } else {
+        cx.fillStyle = isReversing ? 'rgba(50,100,255,0.82)' : 'rgba(70,150,255,0.82)';
+      }
+      cx.fill();
+    }
+
+    // ── Time axis ──────────────────────────────────────────────────────────
+    const axY   = H - 52;
+    const axL   = W * 0.08;
+    const axR   = W * 0.92;
+    const axLen = axR - axL;
+
+    cx.strokeStyle = 'rgba(255,255,255,0.1)';
+    cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(axL, axY); cx.lineTo(axR, axY); cx.stroke();
+
+    for (let k = 0; k <= 10; k++) {
+      const tx = axL + (k / 10) * axLen;
+      cx.strokeStyle = 'rgba(255,255,255,0.07)';
+      cx.beginPath(); cx.moveTo(tx, axY - 4); cx.lineTo(tx, axY + 4); cx.stroke();
+    }
+
+    // Marker: travels 0→1 during mix, holds at 1, reverses 1→0 during unmix
+    let mFrac;
+    if (t <= T_MIX) {
+      mFrac = smoothstep(t / T_MIX);
+    } else if (t <= T_HOLD) {
+      mFrac = 1.0;
+    } else if (t <= T_UNMIX) {
+      mFrac = 1 - smoothstep((t - T_HOLD) / (T_UNMIX - T_HOLD));
+    } else {
+      mFrac = 0;
+    }
+
+    const mX = axL + mFrac * axLen;
+    const arrowDir = isReversing ? -1 : 1;
+    const mColor = isReversing ? 'rgba(255,75,75,0.95)' : 'rgba(255,255,255,0.9)';
+
+    cx.strokeStyle = mColor;
+    cx.lineWidth = 2.5;
+    cx.beginPath(); cx.moveTo(mX, axY - 13); cx.lineTo(mX, axY + 13); cx.stroke();
+
+    cx.fillStyle = mColor;
+    cx.beginPath();
+    cx.moveTo(mX + arrowDir * 15, axY);
+    cx.lineTo(mX + arrowDir *  5, axY - 6);
+    cx.lineTo(mX + arrowDir *  5, axY + 6);
+    cx.closePath();
+    cx.fill();
+
+    cx.font = '10px monospace';
+    cx.fillStyle = 'rgba(255,255,255,0.25)';
+    cx.textAlign = 'left';  cx.fillText('t = 0', axL, axY + 24);
+    cx.textAlign = 'right'; cx.fillText('t →',   axR, axY + 24);
+
+    cx.textAlign = 'center';
+    cx.font = '11px monospace';
+    if (isReversing) {
+      const pulse = 0.5 + 0.28 * Math.sin(ts * 0.005);
+      cx.fillStyle = `rgba(255,75,75,${pulse})`;
+      cx.fillText('← time reversed · dS < 0 · physically impossible', W / 2, axY - 18);
+    } else if (t > 0.1 && t <= T_HOLD) {
+      cx.fillStyle = 'rgba(130,235,130,0.48)';
+      cx.fillText('entropy increasing · dS > 0', W / 2, axY - 18);
+    }
+    cx.textAlign = 'left';
+  }
+  requestAnimationFrame(drawC);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SKETCH D — Phase Space Spreading
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const cv = document.getElementById('D');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const startTime = performance.now();
+
+  const N = 300;
+  const CYCLE = 9.0;
+  // Each particle has position x and velocity v — both normalized [-1,1]
+  // They spread under random kicks (collisions)
+  const KICK = 0.012;
+
+  let particles = [];
+
+  function reset() {
+    particles = [];
+    for (let i = 0; i < N; i++) {
+      // Start tightly clustered in phase space
+      const angle = Math.random() * Math.PI * 2;
+      const r = Math.random() * 0.06;
+      particles.push({
+        px: Math.cos(angle) * r,    // position
+        pv: Math.sin(angle) * r,    // velocity
+        hue: lerp(200, 280, Math.random()),
+      });
+    }
+  }
+  reset();
+
+  // Entropy proxy: log of convex hull area (use variance as approximation)
+  function phaseEntropy() {
+    let vx = 0, vv = 0;
+    for (const p of particles) { vx += p.px; vv += p.pv; }
+    vx /= N; vv /= N;
+    let varx = 0, varv = 0;
+    for (const p of particles) {
+      varx += (p.px - vx) ** 2;
+      varv += (p.pv - vv) ** 2;
+    }
+    varx /= N; varv /= N;
+    return Math.log(1 + Math.sqrt(varx * varv) * 400);
+  }
+
+  const entropyHist = [];
+
+  function drawD(ts) {
+    requestAnimationFrame(drawD);
+    const elapsed = ((ts - startTime) / 1000) % CYCLE;
+
+    if (elapsed < 0.1 && entropyHist.length > 10) {
+      reset();
+      entropyHist.length = 0;
+    }
+
+    if (elapsed > 0.5) {
+      for (const p of particles) {
+        // Simple harmonic oscillator: dx/dt = v, dv/dt = -x, plus random kicks
+        const dt = 0.018;
+        const ax = -p.px * 0.3;
+        const av = -p.pv * 0.3;
+        p.px += p.pv * dt + (Math.random() - 0.5) * KICK;
+        p.pv += ax * dt + (Math.random() - 0.5) * KICK;
+        p.px = clamp(p.px, -1, 1);
+        p.pv = clamp(p.pv, -1, 1);
+      }
+    }
+
+    entropyHist.push(phaseEntropy());
+    if (entropyHist.length > 300) entropyHist.shift();
+
+    const plotH = 90;
+    const phaseH = H - plotH - 24;
+    const cx0 = W / 2;
+    const cy0 = phaseH / 2;
+    const scale = Math.min(W, phaseH) * 0.42;
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    // Phase space axes
+    cx.strokeStyle = 'rgba(255,255,255,0.07)';
+    cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(30, cy0); cx.lineTo(W - 10, cy0); cx.stroke();
+    cx.beginPath(); cx.moveTo(cx0, 10); cx.lineTo(cx0, phaseH - 10); cx.stroke();
+
+    cx.fillStyle = 'rgba(200,200,255,0.25)';
+    cx.font = '10px monospace';
+    cx.textAlign = 'center';
+    cx.fillText('x', W - 16, cy0 - 6);
+    cx.fillText('v', cx0 + 10, 18);
+    cx.textAlign = 'left';
+
+    // Draw phase space points
+    for (const p of particles) {
+      const sx = cx0 + p.px * scale;
+      const sy = cy0 - p.pv * scale;
+      cx.beginPath();
+      cx.arc(sx, sy, 2, 0, Math.PI * 2);
+      cx.fillStyle = `hsla(${p.hue}, 80%, 65%, 0.65)`;
+      cx.fill();
+    }
+
+    // Entropy plot
+    const plotY = phaseH + 16;
+    cx.strokeStyle = 'rgba(255,255,255,0.06)';
+    cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(30, plotY); cx.lineTo(W - 10, plotY); cx.stroke();
+
+    cx.fillStyle = 'rgba(200,200,255,0.25)';
+    cx.font = '10px monospace';
+    cx.fillText('S', 8, plotY + 10);
+
+    const maxS = Math.max(...entropyHist, 0.1);
+    if (entropyHist.length > 1) {
+      cx.strokeStyle = 'rgba(120, 240, 180, 0.85)';
+      cx.lineWidth = 1.5;
+      cx.beginPath();
+      for (let i = 0; i < entropyHist.length; i++) {
+        const x = 30 + (i / 300) * (W - 40);
+        const y = plotY + plotH - (entropyHist[i] / maxS) * (plotH - 8) - 4;
+        if (i === 0) cx.moveTo(x, y); else cx.lineTo(x, y);
+      }
+      cx.stroke();
+    }
+  }
+  requestAnimationFrame(drawD);
+}
+</script>
+</body>
+</html>

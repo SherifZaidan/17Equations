@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>eq11 sketch A — Maxwell's Equations</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #07070f; display: flex; flex-direction: column; align-items: center; padding: 48px 24px 80px; gap: 64px; }
+h1 { font-size: .75rem; letter-spacing: .3em; text-transform: uppercase; color: #444; font-family: Georgia, serif; }
+.sketch { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 520px; }
+.sketch h2 { font-size: 1.25rem; color: #ddd; font-weight: normal; letter-spacing: .04em; font-family: Georgia, serif; }
+.sketch p { font-size: .8rem; color: #555; line-height: 1.7; text-align: center; max-width: 420px; font-family: Georgia, serif; }
+canvas { border: 1px solid #111827; }
+</style>
+</head>
+<body>
+<h1>Maxwell's Equations · concept sketch</h1>
+
+<div class="sketch">
+  <h2>A — Electromagnetic Wave</h2>
+  <canvas id="A" width="520" height="520"></canvas>
+  <p>E field (cyan) and B field (magenta) oscillate perpendicular to each other and to the direction of travel — the self-sustaining wave Maxwell proved was light.</p>
+</div>
+
+<script>
+{
+  const cv = document.getElementById('A');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const startTime = performance.now();
+
+  // 3D perspective helpers
+  // Scene: wave travels along X axis, E oscillates in Y, B in Z
+  // Camera: slightly above and to the side
+  const CAM = { x: -1.2, y: 2.2, z: 5.5 };
+  const FOCAL = 480;
+
+  function project(x, y, z) {
+    // translate relative to camera, simple perspective
+    const dx = x - CAM.x;
+    const dy = y - CAM.y;
+    const dz = z - CAM.z;
+    // rotate: yaw (around Y) then pitch (around X)
+    const yaw = -0.38;
+    const pitch = 0.32;
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+    const rx = cosY * dx + sinY * dz;
+    const ry1 = dy;
+    const rz1 = -sinY * dx + cosY * dz;
+    const ry = cosP * ry1 - sinP * rz1;
+    const rz = sinP * ry1 + cosP * rz1;
+    if (rz >= 0) return null;
+    const scale = FOCAL / (-rz);
+    return [W / 2 + rx * scale, H / 2 - ry * scale];
+  }
+
+  function arrow(x1, y1, z1, x2, y2, z2, color, alpha, width) {
+    const p1 = project(x1, y1, z1);
+    const p2 = project(x2, y2, z2);
+    if (!p1 || !p2) return;
+    cx.strokeStyle = color;
+    cx.globalAlpha = alpha;
+    cx.lineWidth = width;
+    cx.beginPath();
+    cx.moveTo(p1[0], p1[1]);
+    cx.lineTo(p2[0], p2[1]);
+    cx.stroke();
+    // arrowhead
+    const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
+    const len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 2) return;
+    const ux = dx / len, uy = dy / len;
+    const hw = width * 3.5;
+    cx.beginPath();
+    cx.moveTo(p2[0], p2[1]);
+    cx.lineTo(p2[0] - ux * hw + uy * hw * 0.5, p2[1] - uy * hw - ux * hw * 0.5);
+    cx.lineTo(p2[0] - ux * hw - uy * hw * 0.5, p2[1] - uy * hw + ux * hw * 0.5);
+    cx.closePath();
+    cx.fillStyle = color;
+    cx.fill();
+    cx.globalAlpha = 1;
+  }
+
+  function drawA(ts) {
+    requestAnimationFrame(drawA);
+    const elapsed = (ts - startTime) / 1000;
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    const WAVE_SPEED = 0.9;
+    const NPOINTS = 28;
+    const XMIN = -3.8, XMAX = 3.8;
+    const AMP = 0.85;
+
+    // Draw propagation axis
+    const axStart = project(XMIN, 0, 0);
+    const axEnd   = project(XMAX + 0.3, 0, 0);
+    if (axStart && axEnd) {
+      cx.strokeStyle = 'rgba(255,255,255,0.1)';
+      cx.lineWidth = 1;
+      cx.setLineDash([4, 8]);
+      cx.beginPath();
+      cx.moveTo(axStart[0], axStart[1]);
+      cx.lineTo(axEnd[0], axEnd[1]);
+      cx.stroke();
+      cx.setLineDash([]);
+    }
+
+    // Draw E-field sine curve (Y direction)
+    cx.beginPath();
+    let firstE = true;
+    for (let i = 0; i <= 120; i++) {
+      const x = XMIN + (i / 120) * (XMAX - XMIN);
+      const phase = x * 1.8 - elapsed * WAVE_SPEED * Math.PI * 2;
+      const ey = AMP * Math.sin(phase);
+      const p = project(x, ey, 0);
+      if (!p) continue;
+      if (firstE) { cx.moveTo(p[0], p[1]); firstE = false; }
+      else cx.lineTo(p[0], p[1]);
+    }
+    cx.strokeStyle = 'rgba(0, 220, 255, 0.5)';
+    cx.lineWidth = 1.5;
+    cx.stroke();
+
+    // Draw B-field sine curve (Z direction)
+    cx.beginPath();
+    let firstB = true;
+    for (let i = 0; i <= 120; i++) {
+      const x = XMIN + (i / 120) * (XMAX - XMIN);
+      const phase = x * 1.8 - elapsed * WAVE_SPEED * Math.PI * 2;
+      const bz = AMP * Math.sin(phase);
+      const p = project(x, 0, bz);
+      if (!p) continue;
+      if (firstB) { cx.moveTo(p[0], p[1]); firstB = false; }
+      else cx.lineTo(p[0], p[1]);
+    }
+    cx.strokeStyle = 'rgba(255, 60, 220, 0.5)';
+    cx.lineWidth = 1.5;
+    cx.stroke();
+
+    // Draw E field arrows
+    for (let i = 0; i <= NPOINTS; i++) {
+      const x = XMIN + (i / NPOINTS) * (XMAX - XMIN);
+      const phase = x * 1.8 - elapsed * WAVE_SPEED * Math.PI * 2;
+      const ey = AMP * Math.sin(phase);
+      const mag = Math.abs(ey);
+      if (mag < 0.04) continue;
+      const alpha = 0.25 + 0.75 * mag / AMP;
+      const w = 0.8 + 1.4 * mag / AMP;
+      arrow(x, 0, 0, x, ey, 0, `rgba(0,220,255,1)`, alpha, w);
+    }
+
+    // Draw B field arrows
+    for (let i = 0; i <= NPOINTS; i++) {
+      const x = XMIN + (i / NPOINTS) * (XMAX - XMIN);
+      const phase = x * 1.8 - elapsed * WAVE_SPEED * Math.PI * 2;
+      const bz = AMP * Math.sin(phase);
+      const mag = Math.abs(bz);
+      if (mag < 0.04) continue;
+      const alpha = 0.25 + 0.75 * mag / AMP;
+      const w = 0.8 + 1.4 * mag / AMP;
+      arrow(x, 0, 0, x, 0, bz, `rgba(255,60,220,1)`, alpha, w);
+    }
+
+    // Labels
+    cx.globalAlpha = 0.7;
+    cx.font = 'italic 13px Georgia';
+    cx.fillStyle = 'rgba(0, 220, 255, 0.9)';
+    cx.fillText('E', 22, 60);
+    cx.fillStyle = 'rgba(255, 60, 220, 0.9)';
+    cx.fillText('B', 22, 80);
+    cx.globalAlpha = 1;
+  }
+
+  // Pre-render first frame synchronously
+  drawA(performance.now());
+}
+</script>
+</body>
+</html>

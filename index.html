@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>17 Equations That Changed the World</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+
+  <header id="hero">
+    <div class="hero-inner">
+      <p class="hero-sub">Ian Stewart</p>
+      <h1>17 Equations<br>That Changed<br>the World</h1>
+      <p class="hero-scroll">scroll to explore ↓</p>
+    </div>
+  </header>
+
+  <main id="equations">
+
+    <section class="eq-section" data-eq="1">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">01</span>
+        <h2 class="eq-name">Pythagoras's Theorem</h2>
+        <p class="eq-formula">a² + b² = c²</p>
+        <p class="eq-meta">Pythagoras · 530 BC</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="2">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">02</span>
+        <h2 class="eq-name">Logarithms</h2>
+        <p class="eq-formula">log xy = log x + log y</p>
+        <p class="eq-meta">John Napier · 1610</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="3">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">03</span>
+        <h2 class="eq-name">Calculus</h2>
+        <p class="eq-formula">df/dt = lim<sub>h→0</sub> [f(t+h) − f(t)] / h</p>
+        <p class="eq-meta">Newton · 1668</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="4">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">04</span>
+        <h2 class="eq-name">Law of Gravity</h2>
+        <p class="eq-formula">F = Gm₁m₂ / r²</p>
+        <p class="eq-meta">Newton · 1687</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="5">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">05</span>
+        <h2 class="eq-name">The Square Root of Minus One</h2>
+        <p class="eq-formula">i² = −1</p>
+        <p class="eq-meta">Euler · 1750</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="6">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">06</span>
+        <h2 class="eq-name">Euler's Formula for Polyhedra</h2>
+        <p class="eq-formula">V − E + F = 2</p>
+        <p class="eq-meta">Euler · 1751</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="7">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">07</span>
+        <h2 class="eq-name">Normal Distribution</h2>
+        <p class="eq-formula">Φ(x) = (1/√2πσ) e<sup>−(x−μ)²/2σ²</sup></p>
+        <p class="eq-meta">C.F. Gauss · 1810</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="8">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">08</span>
+        <h2 class="eq-name">Wave Equation</h2>
+        <p class="eq-formula">∂²u/∂t² = c² ∂²u/∂x²</p>
+        <p class="eq-meta">J. d'Alembert · 1746</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="9">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">09</span>
+        <h2 class="eq-name">Fourier Transform</h2>
+        <p class="eq-formula">f̂(ω) = ∫ f(x) e<sup>−2πixω</sup> dx</p>
+        <p class="eq-meta">J. Fourier · 1822</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="10">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">10</span>
+        <h2 class="eq-name">Navier-Stokes Equation</h2>
+        <p class="eq-formula">ρ(∂v/∂t + v·∇v) = −∇p + ∇·T + f</p>
+        <p class="eq-meta">C. Navier, G. Stokes · 1845</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="11">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">11</span>
+        <h2 class="eq-name">Maxwell's Equations</h2>
+        <p class="eq-formula">∇·E = 0 &nbsp;·&nbsp; ∇×E = −(1/c) ∂H/∂t<br>∇·H = 0 &nbsp;·&nbsp; ∇×H = (1/c) ∂E/∂t</p>
+        <p class="eq-meta">J.C. Maxwell · 1865</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="12">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">12</span>
+        <h2 class="eq-name">Second Law of Thermodynamics</h2>
+        <p class="eq-formula">dS ≥ 0</p>
+        <p class="eq-meta">L. Boltzmann · 1874</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="13">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">13</span>
+        <h2 class="eq-name">Relativity</h2>
+        <p class="eq-formula">E = mc²</p>
+        <p class="eq-meta">Einstein · 1905</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="14">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">14</span>
+        <h2 class="eq-name">Schrödinger's Equation</h2>
+        <p class="eq-formula">iħ ∂Ψ/∂t = ĤΨ</p>
+        <p class="eq-meta">E. Schrödinger · 1927</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="15">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">15</span>
+        <h2 class="eq-name">Information Theory</h2>
+        <p class="eq-formula">H = −∑ p(x) log p(x)</p>
+        <p class="eq-meta">C. Shannon · 1949</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="16">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">16</span>
+        <h2 class="eq-name">Chaos Theory</h2>
+        <p class="eq-formula">x<sub>t+1</sub> = kx<sub>t</sub>(1 − x<sub>t</sub>)</p>
+        <p class="eq-meta">Robert May · 1975</p>
+      </div>
+    </section>
+
+    <section class="eq-section" data-eq="17">
+      <canvas class="eq-canvas"></canvas>
+      <div class="eq-info">
+        <span class="eq-number">17</span>
+        <h2 class="eq-name">Black-Scholes Equation</h2>
+        <p class="eq-formula">½σ²S² ∂²V/∂S² + rS ∂V/∂S + ∂V/∂t − rV = 0</p>
+        <p class="eq-meta">F. Black, M. Scholes · 1990</p>
+      </div>
+    </section>
+
+  </main>
+
+  <nav id="dot-nav" aria-label="Equation navigation"></nav>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>

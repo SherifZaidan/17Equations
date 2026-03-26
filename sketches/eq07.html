@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>eq07 sketches — Normal Distribution</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #07070f;
+  color: #ccc;
+  font-family: 'Georgia', serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 24px 80px;
+  gap: 64px;
+}
+h1 {
+  font-size: .75rem;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  color: #444;
+}
+.sketch { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 520px; }
+.sketch h2 { font-size: 1.25rem; color: #ddd; font-weight: normal; letter-spacing: .04em; }
+.sketch p  { font-size: .8rem; color: #555; line-height: 1.7; text-align: center; max-width: 420px; }
+canvas { border: 1px solid #111827; }
+</style>
+</head>
+<body>
+<h1>Normal Distribution · Φ(x) = 1/√2πσ · e^−(x−μ)²/2σ² · concept sketches</h1>
+
+<div class="sketch">
+  <h2>A — Galton Board</h2>
+  <canvas id="A" width="520" height="520"></canvas>
+  <p>Balls drop through pegs, each deflecting left or right at random. The histogram of accumulated balls converges to the bell curve — the physical origin of the normal distribution.</p>
+</div>
+
+<div class="sketch">
+  <h2>B — Random Walks</h2>
+  <canvas id="B" width="520" height="520"></canvas>
+  <p>Hundreds of particles take random ±1 steps. Their spreading distribution traces the Gaussian, revealing the Central Limit Theorem in motion.</p>
+</div>
+
+<div class="sketch">
+  <h2>C — Bell Curve with σ Bands</h2>
+  <canvas id="C" width="520" height="520"></canvas>
+  <p>The Gaussian PDF with glowing σ bands. μ drifts, σ breathes — the 68/95/99.7 rule made visible as shaded probability regions.</p>
+</div>
+
+<script>
+// ═══ SKETCH A — Galton Board ═══
+{
+  const cv = document.getElementById('A');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+
+  const ROWS = 10;
+  const BIN_COUNT = ROWS + 1;
+  const PEG_R = 3.5;
+  const BALL_R = 5;
+  const BALL_TRAVEL = 1.4;
+
+  const boardTop = 44;
+  const boardH = H * 0.50;
+  const rowSpacing = boardH / (ROWS + 1);
+  const binY = boardTop + boardH;
+  const binH = H - binY - 24;
+  const binW = W / BIN_COUNT;
+
+  const pegs = [];
+  for (let r = 0; r < ROWS; r++) {
+    const y = boardTop + (r + 1) * rowSpacing;
+    for (let c = 0; c <= r; c++) {
+      pegs.push({ x: W / 2 + (c - r / 2) * binW, y });
+    }
+  }
+
+  const bins = new Array(BIN_COUNT).fill(0);
+  const maxExpected = 120;
+
+  // Pre-simulate 70 balls to fill the histogram
+  for (let i = 0; i < 70; i++) {
+    let b = 0;
+    for (let r = 0; r < ROWS; r++) if (Math.random() < 0.5) b++;
+    bins[Math.max(0, Math.min(BIN_COUNT - 1, b))]++;
+  }
+
+  function makeBall(spawnTime) {
+    const waypoints = [{ x: W / 2, y: boardTop - BALL_R }];
+    let x = W / 2;
+    let bin = 0;
+    for (let r = 0; r < ROWS; r++) {
+      const go = Math.random() < 0.5 ? -1 : 1;
+      x += go * binW / 2;
+      if (go > 0) bin++;
+      waypoints.push({ x, y: boardTop + (r + 1) * rowSpacing });
+    }
+    waypoints.push({ x, y: binY });
+    return { waypoints, bin: Math.max(0, Math.min(BIN_COUNT - 1, bin)), spawnTime, done: false };
+  }
+
+  const balls = [];
+  let lastSpawn = -999;
+  const SPAWN_INTERVAL = 0.22;
+  const startTime = performance.now() / 1000;
+
+  function getBallPos(ball, elapsed) {
+    const age = elapsed - ball.spawnTime;
+    const t = Math.min(age / BALL_TRAVEL, 1);
+    const wps = ball.waypoints;
+    const seg = Math.min(Math.floor(t * (wps.length - 1)), wps.length - 2);
+    const segT = t * (wps.length - 1) - seg;
+    const a = wps[seg], b = wps[seg + 1];
+    const st = segT * segT * (3 - 2 * segT);
+    return { x: a.x + (b.x - a.x) * st, y: a.y + (b.y - a.y) * st };
+  }
+
+  function drawA(ts) {
+    requestAnimationFrame(drawA);
+    const elapsed = ts / 1000 - startTime;
+
+    if (elapsed - lastSpawn > SPAWN_INTERVAL && balls.filter(b => !b.done).length < 14) {
+      balls.push(makeBall(elapsed));
+      lastSpawn = elapsed;
+    }
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    for (const p of pegs) {
+      cx.beginPath();
+      cx.arc(p.x, p.y, PEG_R, 0, Math.PI * 2);
+      cx.fillStyle = '#1e2040';
+      cx.fill();
+      cx.strokeStyle = '#3a3d60';
+      cx.lineWidth = 1;
+      cx.stroke();
+    }
+
+    for (const ball of balls) {
+      if (ball.done) continue;
+      if (elapsed - ball.spawnTime >= BALL_TRAVEL) {
+        ball.done = true;
+        bins[ball.bin]++;
+      }
+    }
+
+    const scaleH = binH / maxExpected;
+    for (let i = 0; i < BIN_COUNT; i++) {
+      const bh = bins[i] * scaleH;
+      const bx = i * binW;
+      const t = i / (BIN_COUNT - 1);
+      cx.fillStyle = `rgba(${Math.round(60 + t * 140)}, 80, ${Math.round(220 - t * 60)}, 0.65)`;
+      cx.fillRect(bx + 1, binY, binW - 2, Math.min(bh, binH));
+    }
+
+    const total = bins.reduce((s, v) => s + v, 0);
+    if (total > 3) {
+      const mu = (BIN_COUNT - 1) / 2;
+      const sigma = Math.sqrt(ROWS / 4);
+      cx.beginPath();
+      for (let i = 0; i <= BIN_COUNT; i++) {
+        const norm = Math.exp(-0.5 * ((i - mu) / sigma) ** 2) / (sigma * Math.sqrt(2 * Math.PI));
+        const bh = Math.min(norm * total * scaleH, binH);
+        if (i === 0) cx.moveTo(i * binW, binY + bh);
+        else cx.lineTo(i * binW, binY + bh);
+      }
+      cx.strokeStyle = 'rgba(255, 200, 80, 0.7)';
+      cx.lineWidth = 2;
+      cx.stroke();
+    }
+
+    for (const ball of balls) {
+      if (ball.done) continue;
+      const { x, y } = getBallPos(ball, elapsed);
+      const g = cx.createRadialGradient(x - 1, y - 1, 0, x, y, BALL_R);
+      g.addColorStop(0, '#ffe080');
+      g.addColorStop(1, '#cc7700');
+      cx.beginPath();
+      cx.arc(x, y, BALL_R, 0, Math.PI * 2);
+      cx.fillStyle = g;
+      cx.fill();
+    }
+
+    cx.fillStyle = '#2a2a3a';
+    cx.font = '11px monospace';
+    cx.textAlign = 'center';
+    cx.fillText(`n = ${total}`, W / 2, H - 6);
+  }
+
+  // Draw first frame synchronously so canvas is visible immediately
+  drawA(performance.now());
+}
+
+// ═══ SKETCH B — Random Walks ═══
+{
+  const cv = document.getElementById('B');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const startTime = performance.now() / 1000;
+
+  const N = 500;
+  const MAX_STEPS = 60;
+  const STEP_DURATION = 0.055;
+  const HOLD = 2.2;
+  const CYCLE = MAX_STEPS * STEP_DURATION + HOLD;
+
+  const gaussian = (x, mu, s) =>
+    Math.exp(-0.5 * ((x - mu) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
+
+  function genPaths() {
+    return Array.from({ length: N }, () => {
+      const steps = Array.from({ length: MAX_STEPS }, () => Math.random() < 0.5 ? -1 : 1);
+      const positions = [0];
+      for (const s of steps) positions.push(positions[positions.length - 1] + s);
+      return positions;
+    });
+  }
+
+  let paths = genPaths();
+
+  const HIST_BINS = 43;
+  const originY = H * 0.60;
+  const maxSpread = Math.sqrt(MAX_STEPS) * 2.2;
+  const scaleX = (W * 0.44) / maxSpread;
+  const histH = H * 0.52;
+
+  function drawB(ts) {
+    requestAnimationFrame(drawB);
+    const elapsed = ts / 1000 - startTime;
+    const cycleT = elapsed % CYCLE;
+
+    if (cycleT < STEP_DURATION * 0.5 && elapsed > 1) paths = genPaths();
+
+    const stepF = Math.min(cycleT / STEP_DURATION, MAX_STEPS);
+    const stepIdx = Math.min(Math.floor(stepF), MAX_STEPS);
+    const subT = stepF - stepIdx;
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    cx.strokeStyle = '#1a1a2e';
+    cx.lineWidth = 1;
+    cx.beginPath();
+    cx.moveTo(0, originY);
+    cx.lineTo(W, originY);
+    cx.stroke();
+
+    const hist = new Array(HIST_BINS).fill(0);
+    const binW = W / HIST_BINS;
+    for (const path of paths) {
+      const pos = stepIdx < MAX_STEPS
+        ? path[stepIdx] + (path[stepIdx + 1] - path[stepIdx]) * subT
+        : path[MAX_STEPS];
+      const b = Math.round(pos / maxSpread * (HIST_BINS / 2) + HIST_BINS / 2);
+      if (b >= 0 && b < HIST_BINS) hist[b]++;
+    }
+    for (let i = 0; i < HIST_BINS; i++) {
+      const bh = (hist[i] / N) * histH;
+      cx.fillStyle = `rgba(80, 110, 220, 0.55)`;
+      cx.fillRect(i * binW, originY - bh, binW - 1, bh);
+    }
+
+    for (const path of paths) {
+      const pos = stepIdx < MAX_STEPS
+        ? path[stepIdx] + (path[stepIdx + 1] - path[stepIdx]) * subT
+        : path[MAX_STEPS];
+      const x = W / 2 + pos * scaleX;
+      if (x < 0 || x > W) continue;
+      cx.beginPath();
+      cx.arc(x, originY, 1.4, 0, Math.PI * 2);
+      cx.fillStyle = 'rgba(110, 150, 255, 0.4)';
+      cx.fill();
+    }
+
+    if (stepIdx > 0) {
+      const sigma = Math.sqrt(stepIdx + subT);
+      cx.beginPath();
+      for (let i = 0; i <= HIST_BINS; i++) {
+        const pos = (i / HIST_BINS - 0.5) * 2 * maxSpread;
+        const bh = gaussian(pos, 0, sigma) * maxSpread * 2 * histH;
+        const x = i * binW;
+        if (i === 0) cx.moveTo(x, originY - bh);
+        else cx.lineTo(x, originY - bh);
+      }
+      cx.strokeStyle = 'rgba(255, 210, 80, 0.85)';
+      cx.lineWidth = 2;
+      cx.stroke();
+
+      for (const s of [-2, -1, 1, 2]) {
+        const x = W / 2 + s * sigma * scaleX;
+        cx.strokeStyle = `rgba(255, 180, 60, ${Math.abs(s) === 1 ? 0.35 : 0.18})`;
+        cx.lineWidth = 1;
+        cx.setLineDash([3, 5]);
+        cx.beginPath();
+        cx.moveTo(x, originY - histH * 0.9);
+        cx.lineTo(x, originY + 8);
+        cx.stroke();
+        cx.setLineDash([]);
+      }
+    }
+
+    cx.fillStyle = '#2a2a3a';
+    cx.font = '11px monospace';
+    cx.textAlign = 'center';
+    cx.fillText(`step = ${stepIdx}  /  ${MAX_STEPS}   n = ${N}`, W / 2, H - 6);
+  }
+
+  // Pre-render at step 40 (well-spread bell shape)
+  drawB(performance.now() + 40 * STEP_DURATION * 1000);
+}
+
+// ═══ SKETCH C — Bell Curve with σ Bands ═══
+{
+  const cv = document.getElementById('C');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const startTime = performance.now() / 1000;
+
+  const gaussian = (x, mu, sigma) =>
+    Math.exp(-0.5 * ((x - mu) / sigma) ** 2) / (sigma * Math.sqrt(2 * Math.PI));
+
+  function drawC(ts) {
+    requestAnimationFrame(drawC);
+    const elapsed = ts / 1000 - startTime;
+
+    const mu = Math.sin(elapsed * 0.38) * 0.45;
+    const sigma = 0.72 + Math.sin(elapsed * 0.22) * 0.22;
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    const originX = W / 2;
+    const originY = H * 0.78;
+    const scaleX = W * 0.38;
+    const scaleY = H * 0.68;
+
+    cx.strokeStyle = '#1c1c2e';
+    cx.lineWidth = 1;
+    cx.beginPath();
+    cx.moveTo(20, originY);
+    cx.lineTo(W - 20, originY);
+    cx.stroke();
+
+    const bands = [
+      { mult: 3, fill: 'rgba(60, 50, 160, 0.16)', label: '99.7%' },
+      { mult: 2, fill: 'rgba(70, 70, 200, 0.22)', label: '95%'   },
+      { mult: 1, fill: 'rgba(90, 110, 255, 0.30)', label: '68%'  },
+    ];
+
+    for (const { mult, fill, label } of bands) {
+      const x0 = originX + (mu - mult * sigma) * scaleX;
+      const x1 = originX + (mu + mult * sigma) * scaleX;
+      cx.beginPath();
+      cx.moveTo(x0, originY);
+      for (let px = x0; px <= x1; px += 1.5) {
+        const xv = (px - originX) / scaleX;
+        cx.lineTo(px, originY - gaussian(xv, mu, sigma) * scaleY);
+      }
+      cx.lineTo(x1, originY);
+      cx.closePath();
+      cx.fillStyle = fill;
+      cx.fill();
+
+      const labelX = originX + mu * scaleX;
+      const labelY = originY - gaussian(mu + mult * sigma * 0.5, mu, sigma) * scaleY * 0.5;
+      cx.fillStyle = `rgba(140, 160, 255, ${mult === 3 ? 0.35 : mult === 2 ? 0.45 : 0.55})`;
+      cx.font = '11px monospace';
+      cx.textAlign = 'center';
+      cx.fillText(label, labelX, labelY);
+    }
+
+    for (let s = 1; s <= 3; s++) {
+      for (const sign of [-1, 1]) {
+        const xv = mu + sign * s * sigma;
+        const px = originX + xv * scaleX;
+        const topY = originY - gaussian(xv, mu, sigma) * scaleY;
+        cx.strokeStyle = `rgba(100, 120, 255, ${0.5 - s * 0.12})`;
+        cx.lineWidth = 1;
+        cx.setLineDash([4, 6]);
+        cx.beginPath();
+        cx.moveTo(px, originY);
+        cx.lineTo(px, topY);
+        cx.stroke();
+        cx.setLineDash([]);
+      }
+    }
+
+    cx.beginPath();
+    for (let px = 18; px <= W - 18; px++) {
+      const xv = (px - originX) / scaleX;
+      const py = originY - gaussian(xv, mu, sigma) * scaleY;
+      px === 18 ? cx.moveTo(px, py) : cx.lineTo(px, py);
+    }
+    cx.strokeStyle = 'rgba(255, 215, 80, 0.92)';
+    cx.lineWidth = 2.5;
+    cx.stroke();
+
+    const mux = originX + mu * scaleX;
+    cx.strokeStyle = 'rgba(255, 215, 80, 0.5)';
+    cx.lineWidth = 1;
+    cx.setLineDash([2, 4]);
+    cx.beginPath();
+    cx.moveTo(mux, originY);
+    cx.lineTo(mux, originY - gaussian(mu, mu, sigma) * scaleY);
+    cx.stroke();
+    cx.setLineDash([]);
+
+    cx.fillStyle = 'rgba(255, 210, 80, 0.55)';
+    cx.font = '12px Georgia';
+    cx.textAlign = 'center';
+    cx.fillText(`μ = ${mu.toFixed(2)}   σ = ${sigma.toFixed(2)}`, W / 2, H - 8);
+  }
+
+  // Pre-render at t=2s (μ shifted, nice offset position)
+  drawC(performance.now() + 2000);
+}
+</script>
+</body>
+</html>

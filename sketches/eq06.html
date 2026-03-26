@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>eq06 sketches — Euler's Polyhedra V − E + F = 2</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #07070f;
+  color: #ccc;
+  font-family: 'Georgia', serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 24px 80px;
+  gap: 64px;
+}
+h1 { font-size: .75rem; letter-spacing: .3em; text-transform: uppercase; color: #444; }
+.sketch { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 520px; }
+.sketch h2 { font-size: 1.25rem; color: #ddd; font-weight: normal; letter-spacing: .04em; }
+.sketch p  { font-size: .8rem; color: #555; line-height: 1.7; text-align: center; max-width: 420px; }
+canvas { border: 1px solid #111827; }
+</style>
+</head>
+<body>
+<h1>Euler's Polyhedra · V − E + F = 2 · concept sketches</h1>
+
+<div class="sketch">
+  <h2>A — Polyhedra Parade</h2>
+  <canvas id="A" width="520" height="520"></canvas>
+  <p>All five Platonic solids rotate in turn. V, E, F are counted live — yet V − E + F locks to 2 for every shape.</p>
+</div>
+
+<div class="sketch">
+  <h2>B — Graph Construction</h2>
+  <canvas id="B" width="520" height="520"></canvas>
+  <p>Three polyhedra assemble in sequence — tetrahedron, cube, dodecahedron — each built vertex by vertex, edge by edge, face by face. The same color language ties every step to the equation, and V − E + F always resolves to 2.</p>
+</div>
+
+<div class="sketch">
+  <h2>C — Schlegel Unfolding</h2>
+  <canvas id="C" width="520" height="520"></canvas>
+  <p>A cube's 3D wireframe flattens into its planar Schlegel diagram — every vertex, edge, and face preserved. The formula holds in any projection.</p>
+</div>
+
+<div class="sketch">
+  <h2>D — The Invariant</h2>
+  <canvas id="D" width="520" height="520"></canvas>
+  <p>A cube and an icosahedron rotate side by side. Despite being completely different shapes, both show V − E + F = 2. The Euler characteristic is inescapable.</p>
+</div>
+
+<script>
+'use strict';
+
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = t => { t = t<0?0:t>1?1:t; return t*t*(3-2*t); };
+const clamp = (v, lo, hi) => v<lo?lo:v>hi?hi:v;
+const phi = (1 + Math.sqrt(5)) / 2;
+
+function rotateY(v, a) {
+  const [x, y, z] = v;
+  return [x*Math.cos(a)+z*Math.sin(a), y, -x*Math.sin(a)+z*Math.cos(a)];
+}
+function rotateX(v, a) {
+  const [x, y, z] = v;
+  return [x, y*Math.cos(a)-z*Math.sin(a), y*Math.sin(a)+z*Math.cos(a)];
+}
+function project(v, cx, cy, scale, fov=4) {
+  const [x, y, z] = v;
+  const pz = fov + z;
+  return [cx + x/pz*scale*fov, cy - y/pz*scale*fov, z];
+}
+
+// ── Polyhedra ───────────────────────────────────────────────────────────────
+
+const TETRA = {
+  name: 'Tetrahedron', V: 4, E: 6, F: 4,
+  verts: [[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]],
+  edges: [[0,1],[0,2],[0,3],[1,2],[1,3],[2,3]],
+  faces: [[0,1,2],[0,1,3],[0,2,3],[1,2,3]],
+};
+const CUBE = {
+  name: 'Cube', V: 8, E: 12, F: 6,
+  verts: [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]],
+  edges: [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]],
+  faces: [[0,1,2,3],[4,5,6,7],[0,1,5,4],[2,3,7,6],[1,2,6,5],[0,3,7,4]],
+};
+const OCTA = {
+  name: 'Octahedron', V: 6, E: 12, F: 8,
+  verts: [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]],
+  edges: [[0,2],[0,3],[0,4],[0,5],[1,2],[1,3],[1,4],[1,5],[2,4],[2,5],[3,4],[3,5]],
+};
+
+function buildByDist(name, verts, targetLen, V, E, F) {
+  const edges = [];
+  for (let i = 0; i < verts.length; i++)
+    for (let j = i+1; j < verts.length; j++) {
+      const [x1,y1,z1]=verts[i],[x2,y2,z2]=verts[j];
+      if (Math.abs(Math.sqrt((x2-x1)**2+(y2-y1)**2+(z2-z1)**2) - targetLen) < 0.01)
+        edges.push([i,j]);
+    }
+  return { name, verts, edges, V, E, F };
+}
+
+const DODECA = buildByDist('Dodecahedron', [
+  [1,1,1],[1,1,-1],[1,-1,1],[1,-1,-1],[-1,1,1],[-1,1,-1],[-1,-1,1],[-1,-1,-1],
+  [0,1/phi,phi],[0,1/phi,-phi],[0,-1/phi,phi],[0,-1/phi,-phi],
+  [1/phi,phi,0],[-1/phi,phi,0],[1/phi,-phi,0],[-1/phi,-phi,0],
+  [phi,0,1/phi],[phi,0,-1/phi],[-phi,0,1/phi],[-phi,0,-1/phi],
+], 2/phi, 20, 30, 12);
+DODECA.faces = [
+  [0,8,4,13,12],[0,12,1,17,16],[0,16,2,10,8],
+  [4,18,19,5,13],[1,9,11,3,17],[5,13,12,1,9],
+  [3,14,2,16,17],[14,3,11,7,15],[6,10,8,4,18],
+  [6,15,7,19,18],[5,9,11,7,19],[10,2,14,15,6],
+];
+
+const ICOSA = buildByDist('Icosahedron', [
+  [0,1,phi],[0,-1,phi],[0,1,-phi],[0,-1,-phi],
+  [1,phi,0],[-1,phi,0],[1,-phi,0],[-1,-phi,0],
+  [phi,0,1],[-phi,0,1],[phi,0,-1],[-phi,0,-1],
+], 2, 12, 30, 20);
+
+// ── Sketch A: Polyhedra Parade ──────────────────────────────────────────────
+{
+  const cv = document.getElementById('A');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const t0 = performance.now();
+  const solids = [TETRA, CUBE, OCTA, DODECA, ICOSA];
+  const palette = ['#f4a261','#e76f51','#2a9d8f','#7b68ee','#4cc9f0'];
+  const EACH = 4.0, CYCLE = solids.length * EACH;
+
+  function drawA(ts) {
+    requestAnimationFrame(drawA);
+    const elapsed = (ts - t0) / 1000;
+    const phase = elapsed % CYCLE;
+    const si = Math.floor(phase / EACH);
+    const solid = solids[si];
+    const color = palette[si];
+
+    cx.fillStyle = '#07070f'; cx.fillRect(0,0,W,H);
+
+    const pts = solid.verts.map(v => {
+      let r = rotateY(v, elapsed * 0.5);
+      r = rotateX(r, 0.38);
+      return project(r, W/2, H/2 - 40, 130);
+    });
+
+    const sortedEdges = [...solid.edges].sort((a,b) =>
+      ((pts[a[0]][2]+pts[a[1]][2])/2) - ((pts[b[0]][2]+pts[b[1]][2])/2));
+
+    for (const [i,j] of sortedEdges) {
+      const depth = clamp(((pts[i][2]+pts[j][2])/2+2)/4, 0, 1);
+      cx.strokeStyle = color; cx.lineWidth = 1.5;
+      cx.globalAlpha = lerp(0.15, 0.9, depth);
+      cx.beginPath(); cx.moveTo(pts[i][0],pts[i][1]); cx.lineTo(pts[j][0],pts[j][1]); cx.stroke();
+    }
+    for (const [px,py,pz] of pts) {
+      cx.beginPath(); cx.arc(px,py,3,0,Math.PI*2);
+      cx.fillStyle = color; cx.globalAlpha = clamp((pz+2)/4*0.8+0.2,0,1); cx.fill();
+    }
+    cx.globalAlpha = 1;
+
+    // Counter
+    const cy2 = H - 90;
+    cx.textAlign = 'center'; cx.font = 'bold 30px monospace';
+    cx.fillStyle = 'rgba(255,255,255,0.88)';
+    cx.fillText(`${solid.V} − ${solid.E} + ${solid.F} = 2`, W/2, cy2);
+    cx.font = '12px monospace'; cx.fillStyle = 'rgba(255,255,255,0.3)';
+    cx.fillText('V          E          F', W/2, cy2 + 20);
+    cx.font = '14px Georgia'; cx.fillStyle = color;
+    cx.fillText(solid.name, W/2, cy2 + 48);
+
+    // Progress dots
+    for (let i=0; i<solids.length; i++) {
+      cx.beginPath(); cx.arc(W/2+(i-2)*18, cy2+68, i===si?4.5:2.5, 0, Math.PI*2);
+      cx.fillStyle = i===si ? palette[i] : 'rgba(255,255,255,0.18)'; cx.fill();
+    }
+    cx.textAlign = 'left';
+  }
+  requestAnimationFrame(drawA);
+}
+
+// ── Sketch B: Graph Construction ────────────────────────────────────────────
+{
+  const cv = document.getElementById('B');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const t0 = performance.now();
+
+  const faceColors = [
+    'rgba(244,162,97,0.18)','rgba(231,111,81,0.18)','rgba(42,157,143,0.18)',
+    'rgba(123,104,238,0.18)','rgba(76,201,240,0.18)','rgba(249,200,14,0.18)',
+    'rgba(244,162,97,0.15)','rgba(231,111,81,0.15)','rgba(42,157,143,0.15)',
+    'rgba(123,104,238,0.15)','rgba(76,201,240,0.15)','rgba(249,200,14,0.15)',
+  ];
+
+  // Each entry: solid + per-phase durations + render scale
+  const defs = [
+    { solid: TETRA,  scale: 128, rotSpeed: 0.28, T_V: 0.8, T_E: 1.2, T_F: 0.8,  T_HOLD: 1.8 },
+    { solid: CUBE,   scale: 108, rotSpeed: 0.22, T_V: 1.4, T_E: 2.2, T_F: 1.4,  T_HOLD: 1.8 },
+    { solid: DODECA, scale: 92,  rotSpeed: 0.17, T_V: 2.8, T_E: 4.5, T_F: 3.2,  T_HOLD: 2.2 },
+  ];
+
+  // Build cumulative timeline
+  let cum = 0;
+  const timeline = defs.map(d => {
+    const start = cum;
+    cum += d.T_V + d.T_E + d.T_F + d.T_HOLD;
+    return { ...d, start };
+  });
+  const CYCLE = cum;
+
+  function drawB(ts) {
+    requestAnimationFrame(drawB);
+    const elapsed = (ts - t0) / 1000;
+    const t = elapsed % CYCLE;
+
+    // Find active phase
+    let phase = timeline[timeline.length - 1];
+    for (const p of timeline) {
+      if (t < p.start + p.T_V + p.T_E + p.T_F + p.T_HOLD) { phase = p; break; }
+    }
+
+    const { solid, scale, rotSpeed, T_V, T_E, T_F, start } = phase;
+    const localT = t - start;
+
+    let showV, showE, showF;
+    if (localT < T_V) {
+      showV = Math.min(solid.V, Math.floor(localT / T_V * solid.V) + 1);
+      showE = 0; showF = 0;
+    } else if (localT < T_V + T_E) {
+      showV = solid.V;
+      showE = Math.min(solid.E, Math.floor((localT - T_V) / T_E * solid.E) + 1);
+      showF = 0;
+    } else if (localT < T_V + T_E + T_F) {
+      showV = solid.V; showE = solid.E;
+      showF = Math.min(solid.F, Math.floor((localT - T_V - T_E) / T_F * solid.F) + 1);
+    } else {
+      showV = solid.V; showE = solid.E; showF = solid.F;
+    }
+
+    const angle = elapsed * rotSpeed + 0.5;
+    const pts = solid.verts.map(v => {
+      let r = rotateY(v, angle); r = rotateX(r, 0.38);
+      return project(r, W/2, H/2 - 34, scale);
+    });
+
+    cx.fillStyle = '#07070f'; cx.fillRect(0,0,W,H);
+
+    // Faces (back-to-front sort)
+    const faceOrder = solid.faces.slice(0, showF)
+      .map((f, i) => ({ f, i, z: f.reduce((s, vi) => s + pts[vi][2], 0) / f.length }))
+      .sort((a, b) => a.z - b.z);
+    for (const { f, i } of faceOrder) {
+      cx.beginPath();
+      f.forEach((vi, k) => k === 0 ? cx.moveTo(pts[vi][0],pts[vi][1]) : cx.lineTo(pts[vi][0],pts[vi][1]));
+      cx.closePath();
+      cx.fillStyle = faceColors[i % faceColors.length];
+      cx.globalAlpha = clamp((faceOrder.find(x=>x.i===i).z + 2) / 4, 0.25, 1);
+      cx.fill();
+    }
+    cx.globalAlpha = 1;
+
+    // Edges (back-to-front)
+    const sortedEdges = solid.edges.slice(0, showE)
+      .map(e => ({ e, z: (pts[e[0]][2] + pts[e[1]][2]) / 2 }))
+      .sort((a, b) => a.z - b.z);
+    for (const { e: [i,j], z } of sortedEdges) {
+      cx.strokeStyle = '#7b68ee'; cx.lineWidth = 1.5;
+      cx.globalAlpha = lerp(0.15, 0.88, clamp((z + 2) / 4, 0, 1));
+      cx.beginPath(); cx.moveTo(pts[i][0],pts[i][1]); cx.lineTo(pts[j][0],pts[j][1]); cx.stroke();
+    }
+    cx.globalAlpha = 1;
+
+    // Vertices
+    for (let vi = 0; vi < showV; vi++) {
+      const [px,py,pz] = pts[vi];
+      cx.beginPath(); cx.arc(px, py, 3.5, 0, Math.PI*2);
+      cx.fillStyle = '#f4a261';
+      cx.globalAlpha = clamp((pz + 2) / 4 * 0.7 + 0.3, 0, 1);
+      cx.fill();
+    }
+    cx.globalAlpha = 1;
+
+    // Counter
+    const euler = showV - showE + showF;
+    const cy2 = H - 74;
+    cx.textAlign = 'center';
+
+    const parts = [
+      { val: showV, label: 'V', color: '#f4a261', x: W/2 - 96 },
+      { val: showE, label: 'E', color: '#7b68ee', x: W/2      },
+      { val: showF, label: 'F', color: '#2a9d8f', x: W/2 + 96 },
+    ];
+    const ops = ['−', '+'];
+    const opX = [W/2 - 48, W/2 + 48];
+
+    for (const { val, label, color, x } of parts) {
+      cx.font = 'bold 28px monospace';
+      cx.fillStyle = val > 0 ? color : 'rgba(255,255,255,0.13)';
+      cx.fillText(`${val}`, x, cy2);
+      cx.font = '11px monospace'; cx.fillStyle = 'rgba(255,255,255,0.25)';
+      cx.fillText(label, x, cy2 + 17);
+    }
+    for (let i = 0; i < ops.length; i++) {
+      cx.font = 'bold 28px monospace'; cx.fillStyle = 'rgba(255,255,255,0.4)';
+      cx.fillText(ops[i], opX[i], cy2);
+    }
+    cx.fillText('=', W/2 + 132, cy2);
+    cx.font = 'bold 28px monospace';
+    cx.fillStyle = euler === 2 ? '#4cc9f0' : euler > 2 ? '#f4a261' : '#e76f51';
+    cx.fillText(`${euler}`, W/2 + 166, cy2);
+
+    // Solid name + progress dots
+    cx.font = '12px Georgia'; cx.fillStyle = 'rgba(255,255,255,0.3)';
+    cx.fillText(solid.name, W/2, cy2 + 34);
+
+    const dotY = cy2 + 52;
+    for (let i = 0; i < timeline.length; i++) {
+      const active = timeline[i].solid === solid;
+      cx.beginPath(); cx.arc(W/2 + (i - 1) * 16, dotY, active ? 4 : 2.5, 0, Math.PI*2);
+      cx.fillStyle = active ? '#4cc9f0' : 'rgba(255,255,255,0.18)';
+      cx.globalAlpha = 1; cx.fill();
+    }
+    cx.textAlign = 'left';
+  }
+  requestAnimationFrame(drawB);
+}
+
+// ── Sketch C: Schlegel Unfolding ─────────────────────────────────────────────
+{
+  const cv = document.getElementById('C');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const t0 = performance.now();
+  const solid = CUBE;
+  const cX = W/2, cY = H/2 - 28;
+
+  // Schlegel: project bottom face (z=-1) outward, top face (z=1) inward
+  const schlegel2d = [
+    [-190, 190], [190, 190], [190,-190], [-190,-190], // outer (z=-1 face)
+    [ -70,  70], [ 70,  70], [ 70, -70], [ -70, -70], // inner (z=+1 face)
+  ];
+
+  const CYCLE = 12;
+  // 0-2: rotate 3D, 2-5: morph to schlegel, 5-8: hold flat, 8-11: morph back, 11-12: hold 3D
+
+  function drawC(ts) {
+    requestAnimationFrame(drawC);
+    const elapsed = (ts - t0) / 1000;
+    const t = elapsed % CYCLE;
+
+    let morphT;
+    if      (t < 2)  morphT = 0;
+    else if (t < 5)  morphT = smoothstep((t-2)/3);
+    else if (t < 8)  morphT = 1;
+    else if (t < 11) morphT = 1 - smoothstep((t-8)/3);
+    else             morphT = 0;
+
+    const angle = elapsed * 0.3;
+    const pos3d = solid.verts.map(v => {
+      let r = rotateY(v, angle); r = rotateX(r, 0.4);
+      return project(r, 0, 0, 120);
+    });
+
+    const pts = pos3d.map(([x3, y3], i) => [
+      cX + lerp(x3, schlegel2d[i][0], morphT),
+      cY + lerp(y3, schlegel2d[i][1], morphT),
+    ]);
+
+    cx.fillStyle = '#07070f'; cx.fillRect(0,0,W,H);
+
+    // Face fills (appear when flat)
+    if (morphT > 0.05) {
+      const faceColors = ['#f4a261','#7b68ee','#2a9d8f','#4cc9f0','#e76f51','#f9c80e'];
+      for (let fi = 0; fi < solid.faces.length; fi++) {
+        const face = solid.faces[fi];
+        cx.beginPath();
+        face.forEach((vi,i) => i===0 ? cx.moveTo(pts[vi][0],pts[vi][1]) : cx.lineTo(pts[vi][0],pts[vi][1]));
+        cx.closePath();
+        cx.fillStyle = faceColors[fi]; cx.globalAlpha = morphT * 0.15; cx.fill();
+      }
+      cx.globalAlpha = 1;
+    }
+
+    // Edges
+    for (const [i,j] of solid.edges) {
+      const depth = morphT > 0.5 ? 0.65 : clamp(((pos3d[i][2]+pos3d[j][2])/2+2)/4, 0, 1);
+      cx.strokeStyle = '#7b68ee'; cx.lineWidth = 1.5;
+      cx.globalAlpha = lerp(0.2, 0.88, depth);
+      cx.beginPath(); cx.moveTo(pts[i][0],pts[i][1]); cx.lineTo(pts[j][0],pts[j][1]); cx.stroke();
+    }
+    cx.globalAlpha = 1;
+
+    for (let vi = 0; vi < solid.verts.length; vi++) {
+      cx.beginPath(); cx.arc(pts[vi][0], pts[vi][1], 4, 0, Math.PI*2);
+      cx.fillStyle = '#f4a261'; cx.fill();
+    }
+
+    // Label
+    const counterY = H - 55;
+    cx.textAlign = 'center';
+    cx.font = 'bold 24px monospace'; cx.fillStyle = 'rgba(255,255,255,0.88)';
+    cx.fillText('8 − 12 + 6 = 2', W/2, counterY);
+    cx.font = '12px Georgia'; cx.fillStyle = 'rgba(255,255,255,0.28)';
+    cx.fillText(morphT > 0.5 ? 'Schlegel diagram' : 'cube', W/2, counterY + 22);
+    cx.textAlign = 'left';
+  }
+  requestAnimationFrame(drawC);
+}
+
+// ── Sketch D: The Invariant ──────────────────────────────────────────────────
+{
+  const cv = document.getElementById('D');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const t0 = performance.now();
+
+  const solids = [CUBE, ICOSA];
+  const scales = [90, 105];
+  const centers = [[W*0.27, H*0.43], [W*0.73, H*0.43]];
+  const colors = ['#f4a261', '#4cc9f0'];
+  const speeds = [0.4, 0.28];
+
+  function drawSolid(solid, cxo, cyo, scale, color, angle) {
+    const pts = solid.verts.map(v => {
+      let r = rotateY(v, angle); r = rotateX(r, 0.35);
+      return project(r, cxo, cyo, scale);
+    });
+    const sorted = [...solid.edges].sort((a,b) =>
+      ((pts[a[0]][2]+pts[a[1]][2])/2) - ((pts[b[0]][2]+pts[b[1]][2])/2));
+
+    for (const [i,j] of sorted) {
+      const depth = clamp(((pts[i][2]+pts[j][2])/2+2)/4, 0, 1);
+      cx.strokeStyle = color; cx.lineWidth = 1.2;
+      cx.globalAlpha = lerp(0.1, 0.82, depth);
+      cx.beginPath(); cx.moveTo(pts[i][0],pts[i][1]); cx.lineTo(pts[j][0],pts[j][1]); cx.stroke();
+    }
+    for (const [px,py,pz] of pts) {
+      cx.beginPath(); cx.arc(px,py,2.5,0,Math.PI*2);
+      cx.fillStyle = color; cx.globalAlpha = clamp((pz+2)/4*0.8+0.2,0,1); cx.fill();
+    }
+    cx.globalAlpha = 1;
+  }
+
+  function drawD(ts) {
+    requestAnimationFrame(drawD);
+    const elapsed = (ts - t0) / 1000;
+
+    cx.fillStyle = '#07070f'; cx.fillRect(0,0,W,H);
+
+    cx.strokeStyle = 'rgba(255,255,255,0.05)'; cx.lineWidth = 1;
+    cx.setLineDash([4,6]);
+    cx.beginPath(); cx.moveTo(W/2, 16); cx.lineTo(W/2, H-90); cx.stroke();
+    cx.setLineDash([]);
+
+    for (let si = 0; si < solids.length; si++) {
+      const solid = solids[si];
+      const [cxo, cyo] = centers[si];
+      drawSolid(solid, cxo, cyo, scales[si], colors[si], elapsed*speeds[si]+si*1.3);
+
+      cx.textAlign = 'center';
+      cx.font = 'bold 17px monospace'; cx.fillStyle = colors[si];
+      cx.fillText(`${solid.V}−${solid.E}+${solid.F}=2`, cxo, H-80);
+      cx.font = '11px Georgia'; cx.fillStyle = 'rgba(255,255,255,0.28)';
+      cx.fillText(solid.name, cxo, H-62);
+    }
+
+    // Shared "= 2" emphasis
+    cx.textAlign = 'center';
+    cx.font = 'bold 13px monospace'; cx.fillStyle = 'rgba(255,255,255,0.1)';
+    cx.fillText('always', W/2, H-28);
+    cx.font = 'bold 42px monospace'; cx.fillStyle = 'rgba(255,255,255,0.08)';
+    cx.fillText('= 2', W/2, H-8);
+    cx.textAlign = 'left';
+  }
+  requestAnimationFrame(drawD);
+}
+</script>
+</body>
+</html>

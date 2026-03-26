@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>eq08 sketches — Wave Equation ∂²u/∂t² = c² ∂²u/∂x²</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #07070f;
+  color: #ccc;
+  font-family: 'Georgia', serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 24px 80px;
+  gap: 64px;
+}
+h1 {
+  font-size: .75rem;
+  letter-spacing: .3em;
+  text-transform: uppercase;
+  color: #444;
+}
+.sketch { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 520px; }
+.sketch h2 { font-size: 1.25rem; color: #ddd; font-weight: normal; letter-spacing: .04em; }
+.sketch p  { font-size: .8rem; color: #555; line-height: 1.7; text-align: center; max-width: 420px; }
+canvas { border: 1px solid #111827; }
+</style>
+</head>
+<body>
+<h1>Wave Equation · ∂²u/∂t² = c² ∂²u/∂x² · concept sketches</h1>
+
+<div class="sketch">
+  <h2>A — Standing Waves & Harmonics</h2>
+  <canvas id="A" width="520" height="520"></canvas>
+  <p>A vibrating string reveals its harmonic modes one by one. Each mode fades in and layers on top, showing how the wave equation's solutions decompose into a sum of sinusoidal standing waves.</p>
+</div>
+
+<div class="sketch">
+  <h2>B — Two Pulses Colliding</h2>
+  <canvas id="B" width="520" height="520"></canvas>
+  <p>Two wave pulses travel toward each other, pass through via superposition, and continue unchanged. The wave equation is linear — waves don't interact, they simply add.</p>
+</div>
+
+<div class="sketch">
+  <h2>C — Ripple Tank</h2>
+  <canvas id="C" width="520" height="520"></canvas>
+  <p>Two point sources emit circular ripples that interfere. Crests meeting crests amplify; crests meeting troughs cancel. The classic diffraction pattern emerges from the wave equation in 2D.</p>
+</div>
+
+<div class="sketch">
+  <h2>D — Traveling Wave</h2>
+  <canvas id="D" width="520" height="520"></canvas>
+  <p>A wave travels across the screen while a glowing cross-section reveals displacement over time. Velocity and slope vectors show how ∂u/∂t and ∂u/∂x are linked by the wave speed c.</p>
+</div>
+
+<script>
+const lerp = (a, b, t) => a + (b - a) * t;
+const smoothstep = t => t * t * (3 - 2 * t);
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SKETCH A — Standing Waves & Harmonics (two waves, mirrored)
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const cv = document.getElementById('A');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const startTime = performance.now();
+
+  const NUM_MODES = 6;
+  const MODE_DUR = 1.2;
+  const HOLD = 3.0;
+  const FADE = 1.5;
+  const CYCLE = NUM_MODES * MODE_DUR + HOLD + FADE;
+
+  // Wave 1 (upward) — warm spectrum
+  const colorsUp = [
+    [255, 100, 40],
+    [255, 170, 40],
+    [255, 230, 50],
+    [140, 230, 60],
+    [50, 220, 130],
+    [40, 200, 200],
+  ];
+  // Wave 2 (downward) — cool spectrum
+  const colorsDown = [
+    [50, 160, 255],
+    [90, 100, 255],
+    [160, 60, 255],
+    [220, 50, 255],
+    [255, 50, 180],
+    [255, 80, 90],
+  ];
+
+  function modeAlpha(elapsed, m) {
+    const appearAt = m * MODE_DUR;
+    const fadeStart = NUM_MODES * MODE_DUR + HOLD;
+    if (elapsed < appearAt) return 0;
+    if (elapsed < appearAt + MODE_DUR) return smoothstep((elapsed - appearAt) / MODE_DUR);
+    if (elapsed < fadeStart) return 1;
+    return 1 - smoothstep((elapsed - fadeStart) / FADE);
+  }
+
+  // sign=+1 → travels right (phase: nπx - nt), sign=-1 → travels left (phase: nπx + nt)
+  function buildComposite(t, elapsed, dir) {
+    const amp = 100;
+    const composite = new Float32Array(W);
+    for (let m = 0; m < NUM_MODES; m++) {
+      const alpha = modeAlpha(elapsed, m);
+      if (alpha <= 0) continue;
+      const n = m + 1;
+      const modeAmp = amp / n * 0.8;
+      for (let i = 0; i < W; i++) {
+        const x = (i - 50) / (W - 100);
+        composite[i] += Math.sin(n * Math.PI * x - dir * n * 0.8 * t) * modeAmp * alpha;
+      }
+    }
+    return composite;
+  }
+
+  function drawWave(composite, colors, elapsed, dir, sign) {
+    const margin = 50;
+    const cy = H / 2;
+    const t = (performance.now() - startTime) / 1000;
+
+    // Faint individual modes
+    for (let m = 0; m < NUM_MODES; m++) {
+      const alpha = modeAlpha(elapsed, m);
+      if (alpha <= 0) continue;
+      const n = m + 1;
+      const amp = 100 / n * 0.8;
+      const [r, g, b] = colors[m];
+      cx.strokeStyle = `rgba(${r},${g},${b},${alpha * 0.18})`;
+      cx.lineWidth = 1;
+      cx.beginPath();
+      for (let i = 0; i <= W - margin * 2; i++) {
+        const x = i / (W - margin * 2);
+        const y = sign * Math.sin(n * Math.PI * x - dir * n * 0.8 * t) * amp * alpha;
+        if (i === 0) cx.moveTo(margin + i, cy - y);
+        else cx.lineTo(margin + i, cy - y);
+      }
+      cx.stroke();
+    }
+
+    // Composite glow
+    const gradColors = colors.map(([r, g, b]) => `rgba(${r},${g},${b},0.9)`);
+    const grad = cx.createLinearGradient(margin, 0, W - margin, 0);
+    gradColors.forEach((c, i) => grad.addColorStop(i / (NUM_MODES - 1), c));
+
+    cx.strokeStyle = grad;
+    cx.lineWidth = 2.5;
+    cx.shadowBlur = 14;
+    cx.shadowColor = sign > 0 ? 'rgba(255,200,80,0.35)' : 'rgba(100,120,255,0.35)';
+    cx.beginPath();
+    for (let i = margin; i <= W - margin; i++) {
+      const py = cy - composite[i];
+      if (i === margin) cx.moveTo(i, py); else cx.lineTo(i, py);
+    }
+    cx.stroke();
+    cx.shadowBlur = 0;
+  }
+
+  function drawA(ts) {
+    requestAnimationFrame(drawA);
+    const elapsed = ((ts - startTime) / 1000) % CYCLE;
+    const t = (ts - startTime) / 1000;
+
+    cx.clearRect(0, 0, W, H);
+
+    const margin = 50;
+    const cy = H / 2;
+
+    // Anchor dots
+    cx.fillStyle = '#555';
+    cx.beginPath(); cx.arc(margin, cy, 4, 0, Math.PI * 2); cx.fill();
+    cx.beginPath(); cx.arc(W - margin, cy, 4, 0, Math.PI * 2); cx.fill();
+
+    // Axis
+    cx.strokeStyle = 'rgba(255,255,255,0.07)';
+    cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(margin, cy); cx.lineTo(W - margin, cy); cx.stroke();
+
+    const compUp   = buildComposite(t, elapsed, +1);   // travels right
+    const compDown = buildComposite(t, elapsed, -1);   // travels left
+
+    drawWave(compUp,   colorsUp,   elapsed, +1, +1);   // above axis, right
+    drawWave(compDown, colorsDown, elapsed, -1, -1);   // below axis, left
+
+    // Mode indicators — up labels above axis, down labels below
+    for (let m = 0; m < NUM_MODES; m++) {
+      const alpha = modeAlpha(elapsed, m);
+      if (alpha <= 0) continue;
+      const x = margin + (m + 0.5) * ((W - margin * 2) / NUM_MODES);
+      const [ru, gu, bu] = colorsUp[m];
+      const [rd, gd, bd] = colorsDown[m];
+      cx.font = '10px monospace';
+      cx.textAlign = 'center';
+      cx.fillStyle = `rgba(${ru},${gu},${bu},${alpha * 0.7})`;
+      cx.fillText(`n=${m + 1}`, x, cy - 115);
+      cx.fillStyle = `rgba(${rd},${gd},${bd},${alpha * 0.7})`;
+      cx.fillText(`n=${m + 1}`, x, cy + 124);
+    }
+
+    cx.fillStyle = '#333';
+    cx.font = '12px monospace';
+    cx.textAlign = 'center';
+    cx.fillText('∂²u/∂t² = c² ∂²u/∂x²', W / 2, H - 12);
+  }
+  requestAnimationFrame(drawA);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SKETCH B — Two Pulses Colliding
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const cv = document.getElementById('B');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const startTime = performance.now();
+
+  const SPEED = 0.18;
+  const CYCLE = 2.0 / SPEED;
+  const SIGMA = 0.06;
+  const margin = 40;
+  const strLen = W - margin * 2;
+
+  function gauss(x, mu, sigma) {
+    const d = (x - mu) / sigma;
+    return Math.exp(-0.5 * d * d);
+  }
+
+  const trail = [];
+  const TRAIL_MAX = 80;
+
+  function drawB(ts) {
+    requestAnimationFrame(drawB);
+    const elapsed = ((ts - startTime) / 1000) % CYCLE;
+    const t = elapsed;
+
+    cx.clearRect(0, 0, W, H);
+
+    const cy = H * 0.45;
+    const amp = 100;
+
+    // Pulse positions (normalized 0-1)
+    const p1 = 0.0 + SPEED * t;
+    const p2 = 1.0 - SPEED * t;
+
+    // Individual pulses
+    const wave1 = new Float32Array(strLen + 1);
+    const wave2 = new Float32Array(strLen + 1);
+    const composite = new Float32Array(strLen + 1);
+
+    for (let i = 0; i <= strLen; i++) {
+      const x = i / strLen;
+      wave1[i] = gauss(x, p1, SIGMA) * amp;
+      wave2[i] = -gauss(x, p2, SIGMA) * amp;
+      composite[i] = wave1[i] + wave2[i];
+    }
+
+    // Baseline
+    cx.strokeStyle = 'rgba(255,255,255,0.06)';
+    cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(margin, cy); cx.lineTo(W - margin, cy); cx.stroke();
+
+    // Trail: store composite snapshots
+    if (trail.length === 0 || elapsed < trail[trail.length - 1].t) trail.length = 0;
+    trail.push({ data: new Float32Array(composite), t: elapsed });
+    if (trail.length > TRAIL_MAX) trail.shift();
+
+    // Draw trail
+    for (let j = 0; j < trail.length - 1; j++) {
+      const a = (j / trail.length) * 0.08;
+      cx.strokeStyle = `rgba(150,200,255,${a})`;
+      cx.lineWidth = 1;
+      cx.beginPath();
+      for (let i = 0; i <= strLen; i++) {
+        const px = margin + i;
+        const py = cy - trail[j].data[i];
+        if (i === 0) cx.moveTo(px, py); else cx.lineTo(px, py);
+      }
+      cx.stroke();
+    }
+
+    // Individual pulse ghosts
+    cx.strokeStyle = 'rgba(255,140,60,0.3)';
+    cx.lineWidth = 1.5;
+    cx.setLineDash([4, 4]);
+    cx.beginPath();
+    for (let i = 0; i <= strLen; i++) {
+      const px = margin + i;
+      const py = cy - wave1[i];
+      if (i === 0) cx.moveTo(px, py); else cx.lineTo(px, py);
+    }
+    cx.stroke();
+
+    cx.strokeStyle = 'rgba(60,160,255,0.3)';
+    cx.beginPath();
+    for (let i = 0; i <= strLen; i++) {
+      const px = margin + i;
+      const py = cy - wave2[i];
+      if (i === 0) cx.moveTo(px, py); else cx.lineTo(px, py);
+    }
+    cx.stroke();
+    cx.setLineDash([]);
+
+    // Composite wave
+    cx.strokeStyle = 'rgba(220,200,255,0.9)';
+    cx.lineWidth = 2.5;
+    cx.shadowBlur = 10;
+    cx.shadowColor = 'rgba(180,160,255,0.5)';
+    cx.beginPath();
+    for (let i = 0; i <= strLen; i++) {
+      const px = margin + i;
+      const py = cy - composite[i];
+      if (i === 0) cx.moveTo(px, py); else cx.lineTo(px, py);
+    }
+    cx.stroke();
+    cx.shadowBlur = 0;
+
+    // Pulse direction arrows
+    const arrY = cy + 60;
+    cx.fillStyle = 'rgba(255,140,60,0.6)';
+    cx.font = '13px Georgia';
+    cx.textAlign = 'center';
+    const p1x = margin + p1 * strLen;
+    if (p1x > margin && p1x < W - margin) {
+      cx.fillText('→', p1x, arrY);
+    }
+    cx.fillStyle = 'rgba(60,160,255,0.6)';
+    const p2x = margin + p2 * strLen;
+    if (p2x > margin && p2x < W - margin) {
+      cx.fillText('←', p2x, arrY);
+    }
+
+    // Labels
+    cx.fillStyle = 'rgba(255,140,60,0.5)';
+    cx.font = '11px monospace';
+    cx.textAlign = 'left';
+    cx.fillText('pulse 1', 15, H - 45);
+    cx.fillStyle = 'rgba(60,160,255,0.5)';
+    cx.fillText('pulse 2', 15, H - 30);
+    cx.fillStyle = 'rgba(220,200,255,0.7)';
+    cx.fillText('superposition', 15, H - 15);
+
+    cx.fillStyle = '#333';
+    cx.font = '12px monospace';
+    cx.textAlign = 'center';
+    cx.fillText('∂²u/∂t² = c² ∂²u/∂x²', W / 2, H - 12);
+  }
+  requestAnimationFrame(drawB);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SKETCH C — Ripple Tank (2D)
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const cv = document.getElementById('C');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const startTime = performance.now();
+
+  const imgData = cx.createImageData(W, H);
+  const pixels = imgData.data;
+
+  const sources = [
+    { x: W * 0.35, y: H * 0.45 },
+    { x: W * 0.65, y: H * 0.45 },
+  ];
+
+  const WAVE_SPEED = 120;
+  const WAVELENGTH = 32;
+  const K = (2 * Math.PI) / WAVELENGTH;
+
+  function drawC(ts) {
+    requestAnimationFrame(drawC);
+    const t = (ts - startTime) / 1000;
+
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        let val = 0;
+        for (const src of sources) {
+          const dx = x - src.x;
+          const dy = y - src.y;
+          const dist = Math.sqrt(dx * dx + dy * dy);
+          const decay = 1 / Math.max(Math.sqrt(dist) * 0.15, 1);
+          val += Math.sin(K * dist - WAVE_SPEED * K * t * 0.015) * decay;
+        }
+
+        val = val * 0.5;
+        const idx = (y * W + x) * 4;
+
+        if (val > 0) {
+          const v = Math.min(val, 1);
+          pixels[idx]     = Math.round(lerp(7, 255, v * 0.5));
+          pixels[idx + 1] = Math.round(lerp(7, 140, v * 0.6));
+          pixels[idx + 2] = Math.round(lerp(15, 50, v * 0.3));
+        } else {
+          const v = Math.min(-val, 1);
+          pixels[idx]     = Math.round(lerp(7, 30, v * 0.4));
+          pixels[idx + 1] = Math.round(lerp(7, 100, v * 0.6));
+          pixels[idx + 2] = Math.round(lerp(15, 255, v * 0.5));
+        }
+        pixels[idx + 3] = 255;
+      }
+    }
+
+    cx.putImageData(imgData, 0, 0);
+
+    // Source markers
+    for (const src of sources) {
+      cx.beginPath();
+      cx.arc(src.x, src.y, 4, 0, Math.PI * 2);
+      cx.fillStyle = 'rgba(255,255,255,0.8)';
+      cx.fill();
+    }
+
+    cx.fillStyle = 'rgba(200,200,200,0.3)';
+    cx.font = '12px monospace';
+    cx.textAlign = 'center';
+    cx.fillText('∂²u/∂t² = c² (∂²u/∂x² + ∂²u/∂y²)', W / 2, H - 12);
+  }
+  requestAnimationFrame(drawC);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SKETCH D — Traveling Wave
+// ═══════════════════════════════════════════════════════════════════════════
+{
+  const cv = document.getElementById('D');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const startTime = performance.now();
+
+  const margin = 50;
+  const strLen = W - margin * 2;
+  const WAVE_K = 3;
+  const WAVE_SPEED = 1.5;
+
+  function drawD(ts) {
+    requestAnimationFrame(drawD);
+    const t = (ts - startTime) / 1000;
+    cx.clearRect(0, 0, W, H);
+
+    const waveY = H * 0.35;
+    const amp = 60;
+
+    // The traveling wave: u(x,t) = A sin(kx - wt) + 0.5A sin(2kx - 2wt + 0.3)
+    function u(x01) {
+      return amp * (
+        Math.sin(WAVE_K * 2 * Math.PI * x01 - WAVE_SPEED * t) +
+        0.4 * Math.sin(WAVE_K * 2 * 2 * Math.PI * x01 - WAVE_SPEED * 2 * t + 0.3)
+      );
+    }
+
+    function dudt(x01) {
+      return amp * (
+        -WAVE_SPEED * Math.cos(WAVE_K * 2 * Math.PI * x01 - WAVE_SPEED * t) +
+        0.4 * -WAVE_SPEED * 2 * Math.cos(WAVE_K * 2 * 2 * Math.PI * x01 - WAVE_SPEED * 2 * t + 0.3)
+      );
+    }
+
+    function dudx(x01) {
+      return amp * (
+        WAVE_K * 2 * Math.PI * Math.cos(WAVE_K * 2 * Math.PI * x01 - WAVE_SPEED * t) +
+        0.4 * WAVE_K * 2 * 2 * Math.PI * Math.cos(WAVE_K * 2 * 2 * Math.PI * x01 - WAVE_SPEED * 2 * t + 0.3)
+      );
+    }
+
+    // Draw the main wave
+    const grad = cx.createLinearGradient(margin, waveY - amp, margin, waveY + amp);
+    grad.addColorStop(0, 'rgba(255,180,60,0.9)');
+    grad.addColorStop(0.5, 'rgba(200,100,255,0.9)');
+    grad.addColorStop(1, 'rgba(60,140,255,0.9)');
+
+    cx.strokeStyle = grad;
+    cx.lineWidth = 2.5;
+    cx.shadowBlur = 8;
+    cx.shadowColor = 'rgba(200,100,255,0.4)';
+    cx.beginPath();
+    for (let i = 0; i <= strLen; i++) {
+      const x01 = i / strLen;
+      const px = margin + i;
+      const py = waveY - u(x01);
+      if (i === 0) cx.moveTo(px, py); else cx.lineTo(px, py);
+    }
+    cx.stroke();
+    cx.shadowBlur = 0;
+
+    // Probe point
+    const probeX01 = 0.5;
+    const probeScreenX = margin + probeX01 * strLen;
+    const probeU = u(probeX01);
+    const probeScreenY = waveY - probeU;
+    const probeDudt = dudt(probeX01);
+    const probeDudx = dudx(probeX01);
+
+    // Vertical probe line
+    cx.strokeStyle = 'rgba(255,255,255,0.15)';
+    cx.lineWidth = 1;
+    cx.setLineDash([3, 3]);
+    cx.beginPath();
+    cx.moveTo(probeScreenX, 20);
+    cx.lineTo(probeScreenX, H - 20);
+    cx.stroke();
+    cx.setLineDash([]);
+
+    // Probe dot
+    cx.beginPath();
+    cx.arc(probeScreenX, probeScreenY, 6, 0, Math.PI * 2);
+    cx.fillStyle = '#fff';
+    cx.shadowBlur = 15;
+    cx.shadowColor = 'rgba(255,255,255,0.8)';
+    cx.fill();
+    cx.shadowBlur = 0;
+
+    // ∂u/∂t vector (vertical, at probe)
+    const vtScale = 0.3;
+    const vtLen = probeDudt * vtScale;
+    cx.strokeStyle = 'rgba(255,100,60,0.8)';
+    cx.lineWidth = 2;
+    cx.beginPath();
+    cx.moveTo(probeScreenX, probeScreenY);
+    cx.lineTo(probeScreenX, probeScreenY - vtLen);
+    cx.stroke();
+    // Arrowhead
+    const vtTip = probeScreenY - vtLen;
+    const vtDir = vtLen > 0 ? -1 : 1;
+    cx.beginPath();
+    cx.moveTo(probeScreenX - 4, vtTip + vtDir * 8);
+    cx.lineTo(probeScreenX, vtTip);
+    cx.lineTo(probeScreenX + 4, vtTip + vtDir * 8);
+    cx.strokeStyle = 'rgba(255,100,60,0.8)';
+    cx.stroke();
+
+    // ∂u/∂x vector (horizontal, at probe)
+    const vxScale = 3;
+    const vxLen = probeDudx * vxScale;
+    cx.strokeStyle = 'rgba(60,180,255,0.8)';
+    cx.lineWidth = 2;
+    cx.beginPath();
+    cx.moveTo(probeScreenX, probeScreenY);
+    cx.lineTo(probeScreenX + vxLen, probeScreenY);
+    cx.stroke();
+    const vxTip = probeScreenX + vxLen;
+    const vxDir = vxLen > 0 ? -1 : 1;
+    cx.beginPath();
+    cx.moveTo(vxTip + vxDir * 8, probeScreenY - 4);
+    cx.lineTo(vxTip, probeScreenY);
+    cx.lineTo(vxTip + vxDir * 8, probeScreenY + 4);
+    cx.strokeStyle = 'rgba(60,180,255,0.8)';
+    cx.stroke();
+
+    // Time trace at probe point (bottom half)
+    const traceY = H * 0.72;
+    const traceAmp = 50;
+    const traceLen = strLen;
+
+    cx.strokeStyle = 'rgba(255,255,255,0.06)';
+    cx.lineWidth = 1;
+    cx.beginPath(); cx.moveTo(margin, traceY); cx.lineTo(W - margin, traceY); cx.stroke();
+
+    cx.strokeStyle = 'rgba(255,180,60,0.7)';
+    cx.lineWidth = 1.5;
+    cx.beginPath();
+    for (let i = 0; i <= traceLen; i++) {
+      const tOff = (i / traceLen) * 4;
+      const pastT = t - (4 - tOff);
+      const val = amp * (
+        Math.sin(WAVE_K * 2 * Math.PI * probeX01 - WAVE_SPEED * pastT) +
+        0.4 * Math.sin(WAVE_K * 2 * 2 * Math.PI * probeX01 - WAVE_SPEED * 2 * pastT + 0.3)
+      );
+      const px = margin + i;
+      const py = traceY - val / amp * traceAmp;
+      if (i === 0) cx.moveTo(px, py); else cx.lineTo(px, py);
+    }
+    cx.stroke();
+
+    // Current time marker on trace
+    cx.beginPath();
+    cx.arc(W - margin, traceY - probeU / amp * traceAmp, 4, 0, Math.PI * 2);
+    cx.fillStyle = 'rgba(255,180,60,0.9)';
+    cx.fill();
+
+    // Labels
+    cx.fillStyle = 'rgba(255,100,60,0.7)';
+    cx.font = 'italic 12px Georgia';
+    cx.textAlign = 'left';
+    cx.fillText('∂u/∂t', probeScreenX + 10, waveY - amp - 10);
+
+    cx.fillStyle = 'rgba(60,180,255,0.7)';
+    cx.fillText('∂u/∂x', probeScreenX + 10, waveY - amp + 5);
+
+    cx.fillStyle = 'rgba(255,180,60,0.5)';
+    cx.font = '11px monospace';
+    cx.textAlign = 'left';
+    cx.fillText('u(x₀, t) over time ↑', margin, traceY + traceAmp + 20);
+
+    cx.fillStyle = '#333';
+    cx.font = '12px monospace';
+    cx.textAlign = 'center';
+    cx.fillText('∂²u/∂t² = c² ∂²u/∂x²', W / 2, H - 12);
+  }
+  requestAnimationFrame(drawD);
+}
+</script>
+</body>
+</html>
