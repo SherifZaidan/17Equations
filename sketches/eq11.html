@@ -2,180 +2,263 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>eq11 sketch A — Maxwell's Equations</title>
+<title>eq11 sketches — Maxwell's Equations · Magnetic Dipole Field</title>
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
-body { background: #07070f; display: flex; flex-direction: column; align-items: center; padding: 48px 24px 80px; gap: 64px; }
-h1 { font-size: .75rem; letter-spacing: .3em; text-transform: uppercase; color: #444; font-family: Georgia, serif; }
+body {
+  background: #07070f;
+  color: #ccc;
+  font-family: 'Georgia', serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 24px 80px;
+  gap: 64px;
+}
+h1 { font-size: .75rem; letter-spacing: .3em; text-transform: uppercase; color: #444; }
 .sketch { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 520px; }
-.sketch h2 { font-size: 1.25rem; color: #ddd; font-weight: normal; letter-spacing: .04em; font-family: Georgia, serif; }
-.sketch p { font-size: .8rem; color: #555; line-height: 1.7; text-align: center; max-width: 420px; font-family: Georgia, serif; }
+.sketch h2 { font-size: 1.25rem; color: #ddd; font-weight: normal; letter-spacing: .04em; }
+.sketch p  { font-size: .8rem; color: #555; line-height: 1.7; text-align: center; max-width: 420px; }
 canvas { border: 1px solid #111827; }
 </style>
 </head>
 <body>
-<h1>Maxwell's Equations · concept sketch</h1>
+<h1>Maxwell's Equations · Magnetic Dipole Field · concept sketches</h1>
 
 <div class="sketch">
-  <h2>A — Electromagnetic Wave</h2>
+  <h2>A — Luminous 3D Butterfly</h2>
   <canvas id="A" width="520" height="520"></canvas>
-  <p>E field (cyan) and B field (magenta) oscillate perpendicular to each other and to the direction of travel — the self-sustaining wave Maxwell proved was light.</p>
+  <p>3D dipole field lines swept azimuthally around the magnet axis. Additive blending creates the glowing, long-exposure photographic look. Blue/cyan on the left pole, orange/red on the right, gold-white where both meet. Slowly rotates in 3D.</p>
+</div>
+
+<div class="sketch">
+  <h2>B — Particle Light Streams</h2>
+  <canvas id="B" width="520" height="520"></canvas>
+  <p>Particles following field lines in 3D, each leaving a glowing colored trail. The accumulation of paths builds the butterfly shape organically — brighter where lines converge near the poles.</p>
+</div>
+
+<div class="sketch">
+  <h2>C — Mirror Reflection</h2>
+  <canvas id="C" width="520" height="520"></canvas>
+  <p>Same luminous 3D field with a floor-reflection — as in the reference image. Upper and lower lobes create a complete double-butterfly form. The reflection fades into dark, echoing the long-exposure photographic quality.</p>
 </div>
 
 <script>
+const lerp = (a, b, t) => a + (b - a) * t;
+const D = 0.85;
+
+function bField2D(x, y) {
+  const dxP = x - D, dxN = x + D;
+  const rP = Math.sqrt(dxP*dxP + y*y) + 1e-9;
+  const rN = Math.sqrt(dxN*dxN + y*y) + 1e-9;
+  return [dxP/(rP*rP*rP) - dxN/(rN*rN*rN), y/(rP*rP*rP) - y/(rN*rN*rN)];
+}
+
+function traceLine2D(sx, sy) {
+  const pts = [[sx, sy]];
+  let x = sx, y = sy;
+  for (let i = 0; i < 180; i++) {
+    let [bx, by] = bField2D(x, y);
+    const bn = Math.sqrt(bx*bx + by*by) + 1e-9;
+    x += bx/bn * 0.035; y += by/bn * 0.035;
+    if (Math.sqrt((x+D)*(x+D)+y*y) < 0.08) break;
+    if (Math.sqrt(x*x+y*y) > 7) break;
+    pts.push([x, y]);
+  }
+  return pts;
+}
+
+const N_RADII = 12;
+const LINES_2D = [];
+for (let k = 0; k < N_RADII; k++) {
+  LINES_2D.push(traceLine2D(D, 0.09 + k * 0.042));
+}
+
+function proj(x, y, z, ry, rx, W, H, SC) {
+  const x1 = x * Math.cos(ry) + z * Math.sin(ry);
+  const z1 = -x * Math.sin(ry) + z * Math.cos(ry);
+  const y2 = y * Math.cos(rx) - z1 * Math.sin(rx);
+  const z2 = y * Math.sin(rx) + z1 * Math.cos(rx);
+  const s = 6 / Math.max(1, 6 + z2);
+  return [W/2 + x1 * SC * s, H/2 + y2 * SC * s];
+}
+
+function segColor(t, alpha) {
+  let r, g, b;
+  if (t < 0.22)      { r=255; g=Math.round(lerp(55,210,t/0.22)); b=0; }
+  else if (t < 0.45) { r=255; g=Math.round(lerp(210,255,(t-0.22)/0.23)); b=Math.round(lerp(0,160,(t-0.22)/0.23)); }
+  else if (t < 0.55) { r=255; g=255; b=200; }
+  else if (t < 0.78) { r=Math.round(lerp(180,0,(t-0.55)/0.23)); g=Math.round(lerp(255,180,(t-0.55)/0.23)); b=255; }
+  else               { r=0; g=Math.round(lerp(180,50,(t-0.78)/0.22)); b=255; }
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+
+function drawField(cx, W, H, SC, N_AZI, SEG_N, alpha, camRy, camRx, yOffset) {
+  cx.lineWidth = 0.7;
+  for (let ai = 0; ai < N_AZI; ai++) {
+    const phi = (ai / N_AZI) * Math.PI * 2;
+    const cosPhi = Math.cos(phi), sinPhi = Math.sin(phi);
+    for (const line of LINES_2D) {
+      const N = line.length;
+      if (N < 4) continue;
+      for (let si = 0; si < SEG_N; si++) {
+        const i0 = Math.floor((si / SEG_N) * (N-1));
+        const i1 = Math.ceil(((si+1) / SEG_N) * (N-1));
+        cx.beginPath();
+        cx.strokeStyle = segColor((si + 0.5) / SEG_N, alpha);
+        for (let j = i0; j <= i1; j++) {
+          const [lx, ly] = line[j];
+          const [px, py] = proj(lx, ly*cosPhi, ly*sinPhi, camRy, camRx, W, H, SC);
+          j === i0 ? cx.moveTo(px, py + yOffset) : cx.lineTo(px, py + yOffset);
+        }
+        cx.stroke();
+      }
+    }
+  }
+}
+
+// ═══ A — Luminous 3D Butterfly ═══
 {
   const cv = document.getElementById('A');
   const cx = cv.getContext('2d');
   const W = cv.width, H = cv.height;
-  const startTime = performance.now();
-
-  // 3D perspective helpers
-  // Scene: wave travels along X axis, E oscillates in Y, B in Z
-  // Camera: slightly above and to the side
-  const CAM = { x: -1.2, y: 2.2, z: 5.5 };
-  const FOCAL = 480;
-
-  function project(x, y, z) {
-    // translate relative to camera, simple perspective
-    const dx = x - CAM.x;
-    const dy = y - CAM.y;
-    const dz = z - CAM.z;
-    // rotate: yaw (around Y) then pitch (around X)
-    const yaw = -0.38;
-    const pitch = 0.32;
-    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-    const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
-    const rx = cosY * dx + sinY * dz;
-    const ry1 = dy;
-    const rz1 = -sinY * dx + cosY * dz;
-    const ry = cosP * ry1 - sinP * rz1;
-    const rz = sinP * ry1 + cosP * rz1;
-    if (rz >= 0) return null;
-    const scale = FOCAL / (-rz);
-    return [W / 2 + rx * scale, H / 2 - ry * scale];
-  }
-
-  function arrow(x1, y1, z1, x2, y2, z2, color, alpha, width) {
-    const p1 = project(x1, y1, z1);
-    const p2 = project(x2, y2, z2);
-    if (!p1 || !p2) return;
-    cx.strokeStyle = color;
-    cx.globalAlpha = alpha;
-    cx.lineWidth = width;
-    cx.beginPath();
-    cx.moveTo(p1[0], p1[1]);
-    cx.lineTo(p2[0], p2[1]);
-    cx.stroke();
-    // arrowhead
-    const dx = p2[0] - p1[0], dy = p2[1] - p1[1];
-    const len = Math.sqrt(dx * dx + dy * dy);
-    if (len < 2) return;
-    const ux = dx / len, uy = dy / len;
-    const hw = width * 3.5;
-    cx.beginPath();
-    cx.moveTo(p2[0], p2[1]);
-    cx.lineTo(p2[0] - ux * hw + uy * hw * 0.5, p2[1] - uy * hw - ux * hw * 0.5);
-    cx.lineTo(p2[0] - ux * hw - uy * hw * 0.5, p2[1] - uy * hw + ux * hw * 0.5);
-    cx.closePath();
-    cx.fillStyle = color;
-    cx.fill();
-    cx.globalAlpha = 1;
-  }
+  const start = performance.now();
+  let frame = 0;
 
   function drawA(ts) {
     requestAnimationFrame(drawA);
-    const elapsed = (ts - startTime) / 1000;
-
+    if (frame++ % 2 !== 0) return; // draw every other frame
+    const t = (ts - start) / 1000;
     cx.fillStyle = '#07070f';
     cx.fillRect(0, 0, W, H);
-
-    const WAVE_SPEED = 0.9;
-    const NPOINTS = 28;
-    const XMIN = -3.8, XMAX = 3.8;
-    const AMP = 0.85;
-
-    // Draw propagation axis
-    const axStart = project(XMIN, 0, 0);
-    const axEnd   = project(XMAX + 0.3, 0, 0);
-    if (axStart && axEnd) {
-      cx.strokeStyle = 'rgba(255,255,255,0.1)';
-      cx.lineWidth = 1;
-      cx.setLineDash([4, 8]);
-      cx.beginPath();
-      cx.moveTo(axStart[0], axStart[1]);
-      cx.lineTo(axEnd[0], axEnd[1]);
-      cx.stroke();
-      cx.setLineDash([]);
-    }
-
-    // Draw E-field sine curve (Y direction)
-    cx.beginPath();
-    let firstE = true;
-    for (let i = 0; i <= 120; i++) {
-      const x = XMIN + (i / 120) * (XMAX - XMIN);
-      const phase = x * 1.8 - elapsed * WAVE_SPEED * Math.PI * 2;
-      const ey = AMP * Math.sin(phase);
-      const p = project(x, ey, 0);
-      if (!p) continue;
-      if (firstE) { cx.moveTo(p[0], p[1]); firstE = false; }
-      else cx.lineTo(p[0], p[1]);
-    }
-    cx.strokeStyle = 'rgba(0, 220, 255, 0.5)';
-    cx.lineWidth = 1.5;
-    cx.stroke();
-
-    // Draw B-field sine curve (Z direction)
-    cx.beginPath();
-    let firstB = true;
-    for (let i = 0; i <= 120; i++) {
-      const x = XMIN + (i / 120) * (XMAX - XMIN);
-      const phase = x * 1.8 - elapsed * WAVE_SPEED * Math.PI * 2;
-      const bz = AMP * Math.sin(phase);
-      const p = project(x, 0, bz);
-      if (!p) continue;
-      if (firstB) { cx.moveTo(p[0], p[1]); firstB = false; }
-      else cx.lineTo(p[0], p[1]);
-    }
-    cx.strokeStyle = 'rgba(255, 60, 220, 0.5)';
-    cx.lineWidth = 1.5;
-    cx.stroke();
-
-    // Draw E field arrows
-    for (let i = 0; i <= NPOINTS; i++) {
-      const x = XMIN + (i / NPOINTS) * (XMAX - XMIN);
-      const phase = x * 1.8 - elapsed * WAVE_SPEED * Math.PI * 2;
-      const ey = AMP * Math.sin(phase);
-      const mag = Math.abs(ey);
-      if (mag < 0.04) continue;
-      const alpha = 0.25 + 0.75 * mag / AMP;
-      const w = 0.8 + 1.4 * mag / AMP;
-      arrow(x, 0, 0, x, ey, 0, `rgba(0,220,255,1)`, alpha, w);
-    }
-
-    // Draw B field arrows
-    for (let i = 0; i <= NPOINTS; i++) {
-      const x = XMIN + (i / NPOINTS) * (XMAX - XMIN);
-      const phase = x * 1.8 - elapsed * WAVE_SPEED * Math.PI * 2;
-      const bz = AMP * Math.sin(phase);
-      const mag = Math.abs(bz);
-      if (mag < 0.04) continue;
-      const alpha = 0.25 + 0.75 * mag / AMP;
-      const w = 0.8 + 1.4 * mag / AMP;
-      arrow(x, 0, 0, x, 0, bz, `rgba(255,60,220,1)`, alpha, w);
-    }
-
-    // Labels
-    cx.globalAlpha = 0.7;
-    cx.font = 'italic 13px Georgia';
-    cx.fillStyle = 'rgba(0, 220, 255, 0.9)';
-    cx.fillText('E', 22, 60);
-    cx.fillStyle = 'rgba(255, 60, 220, 0.9)';
-    cx.fillText('B', 22, 80);
-    cx.globalAlpha = 1;
+    cx.globalCompositeOperation = 'lighter';
+    drawField(cx, W, H, 108, 20, 7, 0.038, t*0.22, -0.38 + Math.sin(t*0.13)*0.10, 0);
+    cx.globalCompositeOperation = 'source-over';
   }
 
-  // Pre-render first frame synchronously
-  drawA(performance.now());
+  // Sync pre-render for screenshots
+  cx.fillStyle = '#07070f'; cx.fillRect(0, 0, W, H);
+  cx.globalCompositeOperation = 'lighter';
+  drawField(cx, W, H, 108, 20, 7, 0.038, 0.8, -0.38, 0);
+  cx.globalCompositeOperation = 'source-over';
+  requestAnimationFrame(drawA);
+}
+
+// ═══ B — Particle Light Streams ═══
+{
+  const cv = document.getElementById('B');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const SC = 108, N_AZI = 20;
+  const start = performance.now();
+
+  const arcLen = LINES_2D.map(line => {
+    const a = [0];
+    for (let i = 1; i < line.length; i++) {
+      const dx = line[i][0]-line[i-1][0], dy = line[i][1]-line[i-1][1];
+      a.push(a[a.length-1] + Math.sqrt(dx*dx+dy*dy));
+    }
+    return a;
+  });
+
+  function getPoint(li, t) {
+    const line = LINES_2D[li], al = arcLen[li];
+    const tgt = t * al[al.length-1];
+    let lo = 0, hi = line.length - 1;
+    while (hi - lo > 1) { const m = (lo+hi)>>1; al[m] < tgt ? lo=m : hi=m; }
+    const f = (tgt - al[lo]) / (al[hi] - al[lo] + 1e-9);
+    return [lerp(line[lo][0], line[hi][0], f), lerp(line[lo][1], line[hi][1], f)];
+  }
+
+  const N_PART = 350;
+  const parts = Array.from({length: N_PART}, () => ({
+    li: Math.floor(Math.random() * N_RADII),
+    phi: Math.floor(Math.random() * N_AZI) * Math.PI * 2 / N_AZI,
+    t: Math.random(),
+    spd: 0.002 + Math.random() * 0.002
+  }));
+
+  // Pre-render one frame
+  cx.fillStyle = '#07070f'; cx.fillRect(0, 0, W, H);
+
+  function drawB(ts) {
+    requestAnimationFrame(drawB);
+    const camRy = (ts - start) / 1000 * 0.20;
+    cx.fillStyle = 'rgba(7,7,15,0.07)';
+    cx.fillRect(0, 0, W, H);
+    cx.globalCompositeOperation = 'lighter';
+    for (const p of parts) {
+      p.t += p.spd;
+      if (p.t >= 1) { p.t = 0; p.li = Math.floor(Math.random()*N_RADII); p.phi = Math.random()*Math.PI*2; }
+      const [lx, ly] = getPoint(p.li, p.t);
+      const [px, py] = proj(lx, ly*Math.cos(p.phi), ly*Math.sin(p.phi), camRy, -0.36, W, H, SC);
+      cx.beginPath();
+      cx.fillStyle = segColor(p.t, 0.85);
+      cx.arc(px, py, 1.5, 0, Math.PI*2);
+      cx.fill();
+    }
+    cx.globalCompositeOperation = 'source-over';
+  }
+  requestAnimationFrame(drawB);
+}
+
+// ═══ C — Mirror Reflection ═══
+{
+  const cv = document.getElementById('C');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const MY = H * 0.50;
+  const start = performance.now();
+  let frame = 0;
+
+  function drawC(ts) {
+    requestAnimationFrame(drawC);
+    if (frame++ % 2 !== 0) return;
+    const t = (ts - start) / 1000;
+    const camRy = t * 0.20, camRx = -0.50;
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+    cx.globalCompositeOperation = 'lighter';
+
+    // Main field (shifted up so center is at MY)
+    drawField(cx, W, H, 90, 16, 7, 0.030, camRy, camRx, MY - H/2);
+
+    // Reflection (flipped below MY, dimmer)
+    cx.save();
+    cx.translate(0, MY);
+    cx.scale(1, -1);
+    cx.translate(0, -MY);
+    drawField(cx, W, H, 90, 16, 7, 0.013, camRy, camRx, MY - H/2);
+    cx.restore();
+
+    cx.globalCompositeOperation = 'source-over';
+
+    // Mirror line
+    const mg = cx.createLinearGradient(0, MY-1, 0, MY+1);
+    mg.addColorStop(0, 'rgba(160,140,255,0)');
+    mg.addColorStop(0.5, 'rgba(160,140,255,0.3)');
+    mg.addColorStop(1, 'rgba(160,140,255,0)');
+    cx.fillStyle = mg; cx.fillRect(0, MY-2, W, 4);
+
+    // Fade reflection at bottom
+    const fg = cx.createLinearGradient(0, MY, 0, H);
+    fg.addColorStop(0, 'rgba(7,7,15,0)');
+    fg.addColorStop(1, 'rgba(7,7,15,0.9)');
+    cx.fillStyle = fg; cx.fillRect(0, MY, W, H - MY);
+  }
+
+  // Sync pre-render
+  cx.fillStyle = '#07070f'; cx.fillRect(0, 0, W, H);
+  cx.globalCompositeOperation = 'lighter';
+  drawField(cx, W, H, 90, 16, 7, 0.030, 0.6, -0.50, MY - H/2);
+  cx.save(); cx.translate(0, MY); cx.scale(1, -1); cx.translate(0, -MY);
+  drawField(cx, W, H, 90, 16, 7, 0.013, 0.6, -0.50, MY - H/2);
+  cx.restore();
+  cx.globalCompositeOperation = 'source-over';
+  const fg2 = cx.createLinearGradient(0, MY, 0, H);
+  fg2.addColorStop(0, 'rgba(7,7,15,0)'); fg2.addColorStop(1, 'rgba(7,7,15,0.9)');
+  cx.fillStyle = fg2; cx.fillRect(0, MY, W, H - MY);
+  requestAnimationFrame(drawC);
 }
 </script>
 </body>
