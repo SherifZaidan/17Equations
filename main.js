@@ -6,6 +6,7 @@ import { init as eq06 } from './viz/eq06.js?v=4';
 import { init as eq07 } from './viz/eq07.js';
 import { init as eq11 } from './viz/eq11.js';
 import { init as eq02 } from './viz/eq02.js';
+import { init as eq03 } from './viz/eq03.js';
 import { init as eq12 } from './viz/eq12.js';
 
 // ── Placeholder visualization ─────────────────────────────────────────────
@@ -78,6 +79,7 @@ function placeholderViz(canvas, index) {
 const vizRegistry = {
   1:  eq01,
   2:  eq02,
+  3:  eq03,
   6:  eq06,
   7:  eq07,
   8:  eq08,

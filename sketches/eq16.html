@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>eq16 sketches — Chaos Theory x_(t+1) = kx_t(1−x_t)</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #07070f;
+  color: #ccc;
+  font-family: 'Georgia', serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 24px 80px;
+  gap: 64px;
+}
+h1 { font-size: .75rem; letter-spacing: .3em; text-transform: uppercase; color: #444; }
+.sketch { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 520px; }
+.sketch h2 { font-size: 1.25rem; color: #ddd; font-weight: normal; letter-spacing: .04em; }
+.sketch p  { font-size: .8rem; color: #555; line-height: 1.7; text-align: center; max-width: 420px; }
+canvas { border: 1px solid #111827; }
+</style>
+</head>
+<body>
+<h1>Chaos Theory · x_(t+1) = kx_t(1−x_t) · concept sketches</h1>
+
+<div class="sketch">
+  <h2>A — Bifurcation Diagram</h2>
+  <canvas id="A" width="520" height="520"></canvas>
+  <p>As k sweeps 2.5→4, the long-run population period-doubles 1→2→4→8 cycles then explodes into chaos — the most iconic image in chaos theory. Animates reveal, then zooms into the self-similar fractal edge.</p>
+</div>
+
+<div class="sketch">
+  <h2>B — Cobweb Plot</h2>
+  <canvas id="B" width="520" height="520"></canvas>
+  <p>The parabola f(x)=kx(1−x) and diagonal y=x. A bouncing cobweb traces each iteration: tight spirals to fixed points at low k, symmetric loops at period-2, then wild filling tangles as chaos arrives.</p>
+</div>
+
+<div class="sketch">
+  <h2>C — Sensitivity to Initial Conditions</h2>
+  <canvas id="C" width="520" height="520"></canvas>
+  <p>Two trajectories start at x₀=0.500 and x₀=0.501. At low k they converge; past the chaos threshold they diverge completely within 20 steps — the butterfly effect made directly visible.</p>
+</div>
+
+<div class="sketch">
+  <h2>D — Phase Portrait</h2>
+  <canvas id="D" width="520" height="520"></canvas>
+  <p>Plot (xₙ, xₙ₊₁) as a scatter. Periodic orbits appear as isolated glowing dots; period-doubling multiplies them; full chaos fills the parabola with a luminous cloud. k sweeps continuously.</p>
+</div>
+
+<script>
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => t * t * (3 - 2 * t);
+const logistic = (x, k) => k * x * (1 - x);
+
+// ═══ A — Bifurcation Diagram ═══
+{
+  const cv = document.getElementById('A');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const start = performance.now();
+  const K_MIN = 2.5, K_MAX = 4.0;
+  const WARMUP = 400, PLOT = 200;
+  const COLS = W * 2;
+
+  // Pre-compute into a density buffer
+  const density = new Float32Array(W * H);
+  for (let ki = 0; ki < COLS; ki++) {
+    const k = lerp(K_MIN, K_MAX, ki / COLS);
+    const px = Math.floor((ki / COLS) * W);
+    let x = 0.37;
+    for (let i = 0; i < WARMUP; i++) x = logistic(x, k);
+    for (let i = 0; i < PLOT; i++) {
+      x = logistic(x, k);
+      const py = Math.floor((1 - x) * (H - 1));
+      if (py >= 0 && py < H) density[py * W + px] += 1;
+    }
+  }
+  let maxD = 1;
+  for (let i = 0; i < density.length; i++) if (density[i] > maxD) maxD = density[i];
+
+  // Bake to offscreen canvas
+  const off = document.createElement('canvas');
+  off.width = W; off.height = H;
+  const oc = off.getContext('2d');
+  const img = oc.createImageData(W, H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const d = density[y * W + x];
+      if (!d) continue;
+      const t = Math.pow(d / maxD, 0.35);
+      const kn = x / W;
+      let r, g, b;
+      if (kn < 0.30) { r = 0; g = Math.round(lerp(80,230,t)); b = Math.round(lerp(160,255,t)); }
+      else if (kn < 0.62) { r = Math.round(lerp(100,220,t)); g = 0; b = Math.round(lerp(160,255,t)); }
+      else { r = Math.round(lerp(180,255,t)); g = Math.round(lerp(80,160,t)*(1-t*0.6)); b = 0; }
+      const i = (y * W + x) * 4;
+      img.data[i] = r; img.data[i+1] = g; img.data[i+2] = b;
+      img.data[i+3] = Math.min(255, Math.round(t * 300));
+    }
+  }
+  oc.putImageData(img, 0, 0);
+
+  const CYCLE = 18;
+  function drawA(ts) {
+    requestAnimationFrame(drawA);
+    const e = ((ts - start) / 1000) % CYCLE;
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    if (e < 5) {
+      const rw = Math.floor(smooth(e / 5) * W);
+      cx.drawImage(off, 0, 0, rw, H, 0, 0, rw, H);
+      if (rw < W) {
+        const g = cx.createLinearGradient(rw - 24, 0, rw + 4, 0);
+        g.addColorStop(0, 'rgba(120,200,255,0)');
+        g.addColorStop(0.8, 'rgba(120,200,255,0.5)');
+        g.addColorStop(1, 'rgba(120,200,255,0)');
+        cx.fillStyle = g; cx.fillRect(rw - 24, 0, 32, H);
+      }
+    } else if (e < 8) {
+      cx.drawImage(off, 0, 0);
+    } else if (e < 13) {
+      const zp = smooth(Math.min(1, (e - 8) / 3.5));
+      const sx = lerp(0, 0.38 * W, zp), sy = lerp(0, 0.02 * H, zp);
+      const sw = lerp(W, 0.24 * W, zp), sh = lerp(H, 0.88 * H, zp);
+      cx.drawImage(off, sx, sy, sw, sh, 0, 0, W, H);
+    } else {
+      const zp = smooth((e - 13) / 5);
+      const sx = lerp(0.38 * W, 0, zp), sy = lerp(0.02 * H, 0, zp);
+      const sw = lerp(0.24 * W, W, zp), sh = lerp(0.88 * H, H, zp);
+      cx.drawImage(off, sx, sy, sw, sh, 0, 0, W, H);
+    }
+
+    cx.fillStyle = 'rgba(140,140,180,0.5)';
+    cx.font = '10px monospace';
+    cx.fillText('k=2.5', 4, H - 6);
+    cx.fillText('k=4.0', W - 46, H - 6);
+    cx.fillText('x', 5, 14);
+  }
+  requestAnimationFrame(drawA);
+}
+
+// ═══ B — Cobweb Plot ═══
+{
+  const cv = document.getElementById('B');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const start = performance.now();
+  const PAD = 44;
+  const CYCLE = 20;
+
+  function scr(x, y) {
+    return [PAD + x * (W - PAD * 2), H - PAD - y * (H - PAD * 2)];
+  }
+
+  function drawB(ts) {
+    requestAnimationFrame(drawB);
+    const e = ((ts - start) / 1000) % CYCLE;
+    const k = lerp(2.4, 3.99, smooth(e / CYCLE));
+    const kn = (k - 2.4) / 1.6;
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    // Grid
+    cx.strokeStyle = 'rgba(60,65,100,0.35)';
+    cx.lineWidth = 0.5;
+    for (let i = 0; i <= 4; i++) {
+      const v = i / 4;
+      const [sx] = scr(v, 0); const [, sy] = scr(0, v);
+      cx.beginPath(); cx.moveTo(sx, PAD); cx.lineTo(sx, H - PAD); cx.stroke();
+      cx.beginPath(); cx.moveTo(PAD, sy); cx.lineTo(W - PAD, sy); cx.stroke();
+    }
+
+    // Diagonal y = x
+    cx.beginPath();
+    cx.moveTo(...scr(0, 0)); cx.lineTo(...scr(1, 1));
+    cx.strokeStyle = 'rgba(160,160,200,0.45)';
+    cx.lineWidth = 1; cx.stroke();
+
+    // Parabola
+    cx.beginPath();
+    for (let i = 0; i <= 300; i++) {
+      const x = i / 300;
+      const [px, py] = scr(x, logistic(x, k));
+      i === 0 ? cx.moveTo(px, py) : cx.lineTo(px, py);
+    }
+    cx.strokeStyle = `rgba(${Math.round(lerp(0,255,kn))},${Math.round(lerp(200,60,kn))},${Math.round(lerp(255,0,kn))},0.85)`;
+    cx.lineWidth = 2; cx.stroke();
+
+    // Cobweb
+    const N = Math.min(120, 15 + Math.floor(e * 12));
+    let x = 0.18 + 0.04 * Math.sin(e * 0.4);
+    cx.beginPath();
+    cx.moveTo(...scr(x, 0));
+    cx.lineTo(...scr(x, logistic(x, k)));
+    for (let i = 0; i < N; i++) {
+      const nx = logistic(x, k);
+      cx.lineTo(...scr(nx, nx));
+      cx.lineTo(...scr(nx, logistic(nx, k)));
+      x = nx;
+    }
+    const cg = cx.createLinearGradient(PAD, PAD, W - PAD, H - PAD);
+    cg.addColorStop(0, 'rgba(0,220,255,0.8)');
+    cg.addColorStop(1, `rgba(255,${Math.round(lerp(180,40,kn))},0,0.8)`);
+    cx.strokeStyle = cg;
+    cx.lineWidth = 1; cx.stroke();
+
+    cx.fillStyle = 'rgba(200,205,255,0.85)';
+    cx.font = '13px monospace';
+    cx.fillText(`k = ${k.toFixed(3)}`, W / 2 - 44, 26);
+  }
+  requestAnimationFrame(drawB);
+}
+
+// ═══ C — Sensitivity to Initial Conditions ═══
+{
+  const cv = document.getElementById('C');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const start = performance.now();
+  const PAD = 44;
+  const CYCLE = 16;
+  const N = 60;
+
+  function drawC(ts) {
+    requestAnimationFrame(drawC);
+    const e = ((ts - start) / 1000) % CYCLE;
+    const k = lerp(2.8, 3.99, smooth(e / CYCLE));
+
+    cx.fillStyle = '#07070f';
+    cx.fillRect(0, 0, W, H);
+
+    const t1 = [0.500], t2 = [0.501];
+    let x1 = 0.500, x2 = 0.501;
+    for (let i = 0; i < N; i++) {
+      x1 = logistic(x1, k); t1.push(x1);
+      x2 = logistic(x2, k); t2.push(x2);
+    }
+
+    const pw = W - PAD * 2, ph = H - PAD * 2 - 24;
+    const ix = i => PAD + i * (pw / N);
+    const iy = v => PAD + 24 + (1 - v) * ph;
+
+    // Axes
+    cx.strokeStyle = 'rgba(70,70,110,0.5)';
+    cx.lineWidth = 0.5;
+    cx.beginPath();
+    cx.moveTo(PAD, PAD + 24); cx.lineTo(PAD, H - PAD);
+    cx.moveTo(PAD, H - PAD); cx.lineTo(W - PAD, H - PAD);
+    cx.stroke();
+    for (let v = 0; v <= 4; v++) {
+      const py = iy(v / 4);
+      cx.beginPath(); cx.strokeStyle = 'rgba(50,50,80,0.3)';
+      cx.moveTo(PAD, py); cx.lineTo(W - PAD, py); cx.stroke();
+    }
+
+    // Shaded divergence area
+    cx.beginPath();
+    for (let i = 0; i <= N; i++) cx[i ? 'lineTo' : 'moveTo'](ix(i), iy(t1[i]));
+    for (let i = N; i >= 0; i--) cx.lineTo(ix(i), iy(t2[i]));
+    cx.closePath();
+    cx.fillStyle = 'rgba(255,60,60,0.07)'; cx.fill();
+
+    // Trajectories
+    for (const [traj, col, col2] of [[t1,'rgba(0,210,255,0.9)','#00d2ff'],[t2,'rgba(255,100,40,0.9)','#ff6428']]) {
+      cx.beginPath();
+      for (let i = 0; i <= N; i++) cx[i ? 'lineTo' : 'moveTo'](ix(i), iy(traj[i]));
+      cx.strokeStyle = col; cx.lineWidth = 1.5; cx.stroke();
+      for (let i = 0; i <= N; i++) {
+        cx.beginPath(); cx.arc(ix(i), iy(traj[i]), 2.2, 0, Math.PI * 2);
+        cx.fillStyle = col2; cx.fill();
+      }
+    }
+
+    const maxDiff = t1.reduce((m, v, i) => Math.max(m, Math.abs(v - t2[i])), 0);
+    const state = maxDiff > 0.15 ? ['DIVERGED','#ff4444'] : maxDiff > 0.02 ? ['diverging…','#ffaa44'] : ['converging','#44ffaa'];
+
+    cx.font = '12px monospace';
+    cx.fillStyle = 'rgba(200,205,255,0.8)';
+    cx.fillText(`k = ${k.toFixed(3)}`, W / 2 - 44, 20);
+    cx.fillStyle = '#00d2ff'; cx.fillText('x₀ = 0.500', PAD, PAD + 18);
+    cx.fillStyle = '#ff6428'; cx.fillText('x₀ = 0.501', PAD + 115, PAD + 18);
+    cx.fillStyle = state[1]; cx.font = 'bold 11px monospace';
+    cx.fillText(state[0], W - PAD - 82, PAD + 18);
+  }
+  requestAnimationFrame(drawC);
+}
+
+// ═══ D — Phase Portrait ═══
+{
+  const cv = document.getElementById('D');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const start = performance.now();
+  const PAD = 44;
+  const CYCLE = 14;
+
+  function drawD(ts) {
+    requestAnimationFrame(drawD);
+    const e = ((ts - start) / 1000) % CYCLE;
+    const k = lerp(2.4, 3.99, smooth(e / CYCLE));
+    const kn = (k - 2.4) / 1.6;
+
+    cx.fillStyle = 'rgba(7,7,15,0.15)';
+    cx.fillRect(0, 0, W, H);
+
+    const pw = W - PAD * 2, ph = H - PAD * 2;
+    const sx = v => PAD + v * pw;
+    const sy = v => H - PAD - v * ph;
+
+    // Parabola guide
+    cx.beginPath();
+    for (let i = 0; i <= 200; i++) {
+      const x = i / 200, y = Math.min(1, logistic(x, k));
+      i === 0 ? cx.moveTo(sx(x), sy(y)) : cx.lineTo(sx(x), sy(y));
+    }
+    cx.strokeStyle = `rgba(${Math.round(lerp(0,255,kn))},${Math.round(lerp(140,50,kn))},${Math.round(lerp(255,0,kn))},0.2)`;
+    cx.lineWidth = 1; cx.stroke();
+
+    // Axes
+    cx.strokeStyle = 'rgba(70,70,110,0.4)';
+    cx.lineWidth = 0.5;
+    cx.strokeRect(PAD, PAD, pw, ph);
+
+    // Orbit scatter
+    let x = 0.37 + 0.05 * Math.sin(e * 0.7);
+    for (let i = 0; i < 300; i++) x = logistic(x, k);
+
+    cx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 500; i++) {
+      const xn = x;
+      x = logistic(x, k);
+      cx.beginPath();
+      cx.fillStyle = `rgba(${Math.round(lerp(0,255,kn))},${Math.round(lerp(140,40,kn))},${Math.round(lerp(255,20,kn))},0.55)`;
+      cx.arc(sx(xn), sy(Math.min(1, x)), 1.8, 0, Math.PI * 2);
+      cx.fill();
+    }
+    cx.globalCompositeOperation = 'source-over';
+
+    cx.fillStyle = 'rgba(200,205,255,0.8)';
+    cx.font = '12px monospace';
+    cx.fillText(`k = ${k.toFixed(3)}`, W / 2 - 44, 24);
+    cx.fillStyle = 'rgba(110,110,160,0.6)';
+    cx.font = '10px monospace';
+    cx.fillText('xₙ', W - PAD - 8, H - PAD + 14);
+    cx.fillText('xₙ₊₁', PAD - 36, PAD - 6);
+  }
+  requestAnimationFrame(drawD);
+}
+</script>
+</body>
+</html>
