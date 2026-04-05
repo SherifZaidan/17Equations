@@ -7,6 +7,9 @@ import { init as eq07 } from './viz/eq07.js';
 import { init as eq11 } from './viz/eq11.js';
 import { init as eq02 } from './viz/eq02.js';
 import { init as eq03 } from './viz/eq03.js';
+import { init as eq04 } from './viz/eq04.js';
+import { init as eq09 } from './viz/eq09.js';
+import { init as eq16 } from './viz/eq16.js';
 import { init as eq12 } from './viz/eq12.js';
 
 // ── Placeholder visualization ─────────────────────────────────────────────
@@ -80,12 +83,15 @@ const vizRegistry = {
   1:  eq01,
   2:  eq02,
   3:  eq03,
+  4:  eq04,
   6:  eq06,
   7:  eq07,
   8:  eq08,
   11: eq11,
   10: eq10,
+  9:  eq09,
   12: eq12,
+  16: eq16,
 };
 
 function getViz(index) {
@@ -122,17 +128,20 @@ const observer = new IntersectionObserver(entries => {
 
 allSnaps.forEach(el => observer.observe(el));
 
-// Initialize each canvas when it enters the viewport
-const vizObserver = new IntersectionObserver(entries => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting && !entry.target._vizInit) {
-      entry.target._vizInit = true;
-      const section = entry.target.closest('.eq-section');
-      const index = parseInt(section.dataset.eq);
-      const canvas = section.querySelector('.eq-canvas');
-      getViz(index)(canvas);
+// Initialize each canvas when its section enters the viewport.
+// scroll-snap-type on <html> breaks IntersectionObserver (root:null), so we
+// use a scroll listener + getBoundingClientRect instead.
+function initVisible() {
+  sections.forEach(s => {
+    const canvas = s.querySelector('.eq-canvas');
+    if (canvas._vizInit) return;
+    const rect = s.getBoundingClientRect();
+    if (rect.top < window.innerHeight + 300 && rect.bottom > -300) {
+      canvas._vizInit = true;
+      getViz(parseInt(s.dataset.eq))(canvas);
     }
   });
-}, { rootMargin: '200px' });
+}
 
-sections.forEach(s => vizObserver.observe(s.querySelector('.eq-canvas')));
+window.addEventListener('scroll', initVisible, { passive: true });
+initVisible(); // run once on load for initially-visible sections

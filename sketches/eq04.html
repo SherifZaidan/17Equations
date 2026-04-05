@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>eq04 sketches — Newton's Law of Gravitation</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: #06060e;
+  color: #ccc;
+  font-family: 'Georgia', serif;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 24px 80px;
+  gap: 64px;
+}
+h1 { font-size: .75rem; letter-spacing: .3em; text-transform: uppercase; color: #333; }
+.sketch { display: flex; flex-direction: column; align-items: center; gap: 16px; width: 100%; max-width: 520px; }
+.sketch h2 { font-size: 1.25rem; color: #ddd; font-weight: normal; letter-spacing: .04em; }
+.sketch p  { font-size: .8rem; color: #555; line-height: 1.7; text-align: center; max-width: 420px; }
+canvas { border: 1px solid #0e0e1a; }
+</style>
+</head>
+<body>
+<h1>F = G · M₁M₂ / r² · concept sketches</h1>
+
+<div class="sketch">
+  <h2>A — Warped Spacetime Mesh</h2>
+  <canvas id="A" width="520" height="520"></canvas>
+  <p>A luminous grid deforms toward each mass, showing spacetime curvature. Gravitational waves propagate as ripples through the mesh. Bodies are minimal — the geometry is the subject.</p>
+</div>
+
+<div class="sketch">
+  <h2>B — Particle Flow</h2>
+  <canvas id="B" width="520" height="520"></canvas>
+  <p>3,000 massless test particles stream through the combined potential. They flow, spiral, and slingshot around the bodies in real time. Color encodes speed — blue slow, gold fast.</p>
+</div>
+
+<div class="sketch">
+  <h2>C — GW Strain Heatmap</h2>
+  <canvas id="C" width="520" height="520"></canvas>
+  <p>The real quadrupolar gravitational wave pattern h₊(r,φ,t) rendered as a live color field. The four-lobed signature rotates at 2× the orbital frequency. Bodies are barely there.</p>
+</div>
+
+<div class="sketch">
+  <h2>D — Long Exposure Aura</h2>
+  <canvas id="D" width="520" height="520"></canvas>
+  <p>Additive blending with near-zero fade. Orbital paths accumulate into glowing ribbons of light over many revolutions. Gravitational wave rings layer into concentric halos.</p>
+</div>
+
+<script>
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => t * t * (3 - 2 * t);
+
+// Shared orbital physics
+const m1 = 5, m2 = 1, M = m1 + m2;
+const T = 9, omega = 2 * Math.PI / T;
+
+// ═══ A — Warped Spacetime Mesh ═══
+{
+  const cv = document.getElementById('A');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const CX = W / 2, CY = H / 2;
+  const start = performance.now();
+
+  const SEP = W * 0.28;
+  const r1 = SEP * m2 / M, r2 = SEP * m1 / M;
+  const COLS = 30, ROWS = 30;
+  const CELL_W = W / (COLS - 1), CELL_H = H / (ROWS - 1);
+
+  function drawA(ts) {
+    requestAnimationFrame(drawA);
+    const t = (ts - start) / 1000;
+    const angle = t * omega;
+    const bx1 = CX + r1 * Math.cos(angle), by1 = CY + r1 * Math.sin(angle);
+    const bx2 = CX - r2 * Math.cos(angle), by2 = CY - r2 * Math.sin(angle);
+
+    cx.fillStyle = '#06060e';
+    cx.fillRect(0, 0, W, H);
+
+    // Build displaced grid
+    const gx = new Float32Array(COLS * ROWS);
+    const gy = new Float32Array(COLS * ROWS);
+
+    for (let row = 0; row < ROWS; row++) {
+      for (let col = 0; col < COLS; col++) {
+        const ox = col * CELL_W, oy = row * CELL_H;
+        let dx = 0, dy = 0;
+        for (const [bx, by, mass] of [[bx1, by1, m1], [bx2, by2, m2]]) {
+          const ex = ox - bx, ey = oy - by;
+          const r2 = ex*ex + ey*ey + 900;
+          const r = Math.sqrt(r2);
+          const pull = mass * 18000 / (r2 * r);
+          dx -= ex * pull;
+          dy -= ey * pull;
+        }
+        // Wave ripple from CoM
+        const cx0 = ox - CX, cy0 = oy - CY;
+        const rCom = Math.sqrt(cx0*cx0 + cy0*cy0) || 1;
+        const wave = Math.sin(rCom * 0.055 - t * 3.2) * 5 * Math.exp(-rCom / 320);
+        gx[row * COLS + col] = ox + Math.max(-25, Math.min(25, dx));
+        gy[row * COLS + col] = oy + Math.max(-25, Math.min(25, dy)) + wave;
+      }
+    }
+
+    // Draw grid lines
+    for (let row = 0; row < ROWS; row++) {
+      for (let col = 0; col < COLS - 1; col++) {
+        const i = row * COLS + col;
+        const x0 = gx[i], y0 = gy[i], x1 = gx[i+1], y1 = gy[i+1];
+        const disp = Math.sqrt((x0 - col*CELL_W)**2 + (y0 - row*CELL_H)**2);
+        const bright = Math.min(1, disp / 12);
+        cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1);
+        cx.strokeStyle = `rgba(${Math.round(lerp(30,160,bright))},${Math.round(lerp(60,200,bright))},${Math.round(lerp(140,255,bright))},${lerp(0.10,0.55,bright)})`;
+        cx.lineWidth = lerp(0.3, 1.4, bright); cx.stroke();
+      }
+    }
+    for (let col = 0; col < COLS; col++) {
+      for (let row = 0; row < ROWS - 1; row++) {
+        const i0 = row * COLS + col, i1 = (row+1) * COLS + col;
+        const x0 = gx[i0], y0 = gy[i0], x1 = gx[i1], y1 = gy[i1];
+        const disp = Math.sqrt((x0 - col*CELL_W)**2 + (y0 - row*CELL_H)**2);
+        const bright = Math.min(1, disp / 12);
+        cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1);
+        cx.strokeStyle = `rgba(${Math.round(lerp(30,160,bright))},${Math.round(lerp(60,200,bright))},${Math.round(lerp(140,255,bright))},${lerp(0.10,0.55,bright)})`;
+        cx.lineWidth = lerp(0.3, 1.4, bright); cx.stroke();
+      }
+    }
+
+    // Bodies — minimal glowing dots
+    for (const [bx, by, rad, col] of [
+      [bx1, by1, 9, 'rgba(255,200,80,'],
+      [bx2, by2, 5, 'rgba(80,170,255,'],
+    ]) {
+      for (const [gr, ga] of [[rad*4, 0.12], [rad*2, 0.30]]) {
+        const g = cx.createRadialGradient(bx, by, 0, bx, by, gr);
+        g.addColorStop(0, col + ga + ')');
+        g.addColorStop(1, col + '0)');
+        cx.beginPath(); cx.arc(bx, by, gr, 0, Math.PI*2);
+        cx.fillStyle = g; cx.fill();
+      }
+      cx.beginPath(); cx.arc(bx, by, rad, 0, Math.PI*2);
+      cx.fillStyle = col + '0.9)'; cx.fill();
+    }
+  }
+  requestAnimationFrame(drawA);
+}
+
+// ═══ B — Particle Flow ═══
+{
+  const cv = document.getElementById('B');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const CX = W / 2, CY = H / 2;
+  const start = performance.now();
+
+  const SEP = W * 0.28;
+  const r1 = SEP * m2 / M, r2 = SEP * m1 / M;
+
+  const N = 2800;
+  const px = new Float32Array(N), py = new Float32Array(N);
+  const vx = new Float32Array(N), vy = new Float32Array(N);
+  const age = new Float32Array(N);
+
+  function resetParticle(i) {
+    const a = Math.random() * Math.PI * 2;
+    const r = Math.random() * W * 0.52 + 10;
+    px[i] = CX + r * Math.cos(a);
+    py[i] = CY + r * Math.sin(a);
+    const spd = Math.sqrt(Math.max(0, (m1 + m2) * 600 / (r + 10)));
+    vx[i] = -Math.sin(a) * spd * (0.4 + Math.random() * 0.8);
+    vy[i] = Math.cos(a) * spd * (0.4 + Math.random() * 0.8);
+    age[i] = 0;
+  }
+  for (let i = 0; i < N; i++) resetParticle(i);
+
+  function drawB(ts) {
+    requestAnimationFrame(drawB);
+    const t = (ts - start) / 1000;
+    const angle = t * omega;
+    const bx1 = CX + r1 * Math.cos(angle), by1 = CY + r1 * Math.sin(angle);
+    const bx2 = CX - r2 * Math.cos(angle), by2 = CY - r2 * Math.sin(angle);
+
+    cx.fillStyle = 'rgba(6,6,14,0.22)';
+    cx.fillRect(0, 0, W, H);
+
+    const dt = 0.25;
+    const GG = 560;
+
+    cx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < N; i++) {
+      const dx1 = bx1 - px[i], dy1 = by1 - py[i];
+      const dx2 = bx2 - px[i], dy2 = by2 - py[i];
+      const r1sq = dx1*dx1 + dy1*dy1, r2sq = dx2*dx2 + dy2*dy2;
+
+      if (r1sq < 180 || r2sq < 80 || px[i] < -20 || px[i] > W+20 || py[i] < -20 || py[i] > H+20) {
+        resetParticle(i); continue;
+      }
+
+      const inv1 = 1 / (r1sq * Math.sqrt(r1sq) + 1);
+      const inv2 = 1 / (r2sq * Math.sqrt(r2sq) + 1);
+      vx[i] += (dx1 * m1 * inv1 + dx2 * m2 * inv2) * GG * dt;
+      vy[i] += (dy1 * m1 * inv1 + dy2 * m2 * inv2) * GG * dt;
+      px[i] += vx[i] * dt;
+      py[i] += vy[i] * dt;
+      age[i]++;
+
+      const spd = Math.sqrt(vx[i]*vx[i] + vy[i]*vy[i]);
+      const sn = Math.min(1, spd / 28);
+      const r = Math.round(lerp(20, 255, sn));
+      const g = Math.round(lerp(60, 200, sn * 0.6));
+      const b = Math.round(lerp(200, 20, sn));
+      cx.fillStyle = `rgba(${r},${g},${b},0.55)`;
+      cx.fillRect(px[i] - 0.8, py[i] - 0.8, 1.6, 1.6);
+    }
+    cx.globalCompositeOperation = 'source-over';
+
+    // Bodies
+    for (const [bx, by, rad, col] of [
+      [bx1, by1, 10, 'rgba(255,200,60,'],
+      [bx2, by2,  5, 'rgba(80,160,255,'],
+    ]) {
+      const g = cx.createRadialGradient(bx, by, 0, bx, by, rad * 3.5);
+      g.addColorStop(0, col + '0.3)');
+      g.addColorStop(1, col + '0)');
+      cx.beginPath(); cx.arc(bx, by, rad * 3.5, 0, Math.PI*2);
+      cx.fillStyle = g; cx.fill();
+      cx.beginPath(); cx.arc(bx, by, rad, 0, Math.PI*2);
+      cx.fillStyle = col + '1)'; cx.fill();
+    }
+  }
+  requestAnimationFrame(drawB);
+}
+
+// ═══ C — GW Strain Heatmap ═══
+{
+  const cv = document.getElementById('C');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const CX = W / 2, CY = H / 2;
+  const start = performance.now();
+
+  const SEP = W * 0.28;
+  const r1 = SEP * m2 / M, r2 = SEP * m1 / M;
+
+  const SCALE = 5;
+  const GW = Math.ceil(W / SCALE), GH = Math.ceil(H / SCALE);
+  const offCv = document.createElement('canvas');
+  offCv.width = GW; offCv.height = GH;
+  const oc = offCv.getContext('2d');
+  const img = oc.createImageData(GW, GH);
+
+  function drawC(ts) {
+    requestAnimationFrame(drawC);
+    const t = (ts - start) / 1000;
+    const angle = t * omega;
+    const bx1 = CX + r1 * Math.cos(angle), by1 = CY + r1 * Math.sin(angle);
+    const bx2 = CX - r2 * Math.cos(angle), by2 = CY - r2 * Math.sin(angle);
+
+    // Heatmap of h+ GW strain
+    for (let gy = 0; gy < GH; gy++) {
+      for (let gx = 0; gx < GW; gx++) {
+        const wx = gx * SCALE - CX, wy = gy * SCALE - CY;
+        const rr = Math.sqrt(wx*wx + wy*wy);
+        const phi = Math.atan2(wy, wx);
+        // Quadrupolar h+ in orbital plane
+        const h = Math.cos(2 * phi - 2 * angle) / Math.max(rr * 0.018, 1.2);
+        // [−1,1] → [0,1]
+        const v = Math.max(0, Math.min(1, h * 0.6 + 0.5));
+        const idx = (gy * GW + gx) * 4;
+        // color map: purple(0) → black(0.5) → amber(1)
+        if (v < 0.5) {
+          const f = v * 2;
+          img.data[idx]   = Math.round(lerp(100, 6, f));
+          img.data[idx+1] = Math.round(lerp(20, 6, f));
+          img.data[idx+2] = Math.round(lerp(180, 14, f));
+          img.data[idx+3] = Math.round(lerp(200, 20, f));
+        } else {
+          const f = (v - 0.5) * 2;
+          img.data[idx]   = Math.round(lerp(6, 255, f));
+          img.data[idx+1] = Math.round(lerp(6, 160, f));
+          img.data[idx+2] = Math.round(lerp(14, 0, f));
+          img.data[idx+3] = Math.round(lerp(20, 220, f));
+        }
+      }
+    }
+    oc.putImageData(img, 0, 0);
+
+    cx.fillStyle = '#06060e';
+    cx.fillRect(0, 0, W, H);
+    cx.imageSmoothingEnabled = true;
+    cx.imageSmoothingQuality = 'high';
+    cx.drawImage(offCv, 0, 0, W, H);
+
+    // Bodies — very subtle
+    for (const [bx, by, rad, col] of [
+      [bx1, by1, 6, 'rgba(255,220,100,'],
+      [bx2, by2, 3, 'rgba(140,200,255,'],
+    ]) {
+      const g = cx.createRadialGradient(bx, by, 0, bx, by, rad * 5);
+      g.addColorStop(0, col + '0.6)');
+      g.addColorStop(1, col + '0)');
+      cx.beginPath(); cx.arc(bx, by, rad * 5, 0, Math.PI*2);
+      cx.fillStyle = g; cx.fill();
+      cx.beginPath(); cx.arc(bx, by, rad, 0, Math.PI*2);
+      cx.fillStyle = col + '1)'; cx.fill();
+    }
+
+    // Label
+    cx.fillStyle = 'rgba(200,210,255,0.35)';
+    cx.font = '10px monospace';
+    cx.fillText('h₊(r,φ,t) = cos(2φ − 2ωt) / r', 10, H - 10);
+  }
+  requestAnimationFrame(drawC);
+}
+
+// ═══ D — Long Exposure Aura ═══
+{
+  const cv = document.getElementById('D');
+  const cx = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  const CX = W / 2, CY = H / 2;
+  const start = performance.now();
+
+  const SEP = W * 0.28;
+  const r1 = SEP * m2 / M, r2 = SEP * m1 / M;
+
+  const rings = [];
+  let lastRingT = 0;
+  const RING_INT = T / 12;
+
+  // Multiple test bodies at different phases for aura buildup
+  const PHASES = 8;
+
+  function drawD(ts) {
+    requestAnimationFrame(drawD);
+    const t = (ts - start) / 1000;
+    const angle = t * omega;
+
+    // Very slow fade → long exposure accumulation
+    cx.fillStyle = 'rgba(6,6,14,0.04)';
+    cx.fillRect(0, 0, W, H);
+
+    // Wave rings — additive, very slow fade
+    if (t - lastRingT > RING_INT) {
+      rings.push({ r: 4, born: t, phase: angle * 2 });
+      lastRingT = t;
+    }
+    cx.globalCompositeOperation = 'lighter';
+    for (let i = rings.length - 1; i >= 0; i--) {
+      const ring = rings[i];
+      ring.r += 0.9;
+      const maxR = Math.max(W, H) * 0.72;
+      const alpha = 0.18 * (1 - ring.r / maxR);
+      if (alpha <= 0) { rings.splice(i, 1); continue; }
+      const rot = ring.phase + 2 * (t - ring.born) * omega;
+      cx.save();
+      cx.translate(CX, CY);
+      cx.rotate(rot);
+      cx.beginPath();
+      cx.ellipse(0, 0, ring.r * 1.05, ring.r * 0.96, 0, 0, Math.PI * 2);
+      cx.strokeStyle = `rgba(80,110,255,${alpha})`;
+      cx.lineWidth = 1;
+      cx.stroke();
+      cx.restore();
+    }
+
+    // Draw N_PHASES copies of each body at staggered phases → layered aura
+    for (let p = 0; p < PHASES; p++) {
+      const phaseOff = (p / PHASES) * Math.PI * 2;
+      const ang = angle + phaseOff;
+      const bx1 = CX + r1 * Math.cos(ang), by1 = CY + r1 * Math.sin(ang);
+      const bx2 = CX - r2 * Math.cos(ang), by2 = CY - r2 * Math.sin(ang);
+      const alpha = (0.5 / PHASES);
+
+      for (const [bx, by, rad, r, g, b] of [
+        [bx1, by1, 8, 255, 160, 30],
+        [bx2, by2, 4, 50, 140, 255],
+      ]) {
+        const gg = cx.createRadialGradient(bx, by, 0, bx, by, rad * 4);
+        gg.addColorStop(0, `rgba(${r},${g},${b},${alpha * 1.5})`);
+        gg.addColorStop(1, `rgba(${r},${g},${b},0)`);
+        cx.beginPath(); cx.arc(bx, by, rad * 4, 0, Math.PI*2);
+        cx.fillStyle = gg; cx.fill();
+        cx.beginPath(); cx.arc(bx, by, rad, 0, Math.PI*2);
+        cx.fillStyle = `rgba(${r},${g},${b},${alpha * 4})`;
+        cx.fill();
+      }
+    }
+    cx.globalCompositeOperation = 'source-over';
+  }
+  requestAnimationFrame(drawD);
+}
+</script>
+</body>
+</html>
